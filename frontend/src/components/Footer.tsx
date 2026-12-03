@@ -80,9 +80,6 @@ export default function Footer() {
             <p className="text-xs text-gray-400">
               +94 11 234 5678
             </p>
-            <span className="text-[11px] text-brand-primary font-medium pt-1">
-              Mon – Sat: 9am – 7pm
-            </span>
           </div>
 
         </div>

@@ -236,6 +236,13 @@ export const createProduct = async (req: Request, res: Response) => {
       });
     }
 
+    if (!how_to_use || typeof how_to_use !== 'string' || !how_to_use.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'How to use instructions are compulsory.'
+      });
+    }
+
     const productId = randomUUID();
 
     await connection.beginTransaction();
@@ -255,7 +262,7 @@ export const createProduct = async (req: Request, res: Response) => {
         short_description.trim(),
         full_description.trim(),
         ingredients.trim(),
-        how_to_use ? how_to_use.trim() : null,
+        how_to_use.trim(),
         basePriceNum,
         cleanSalePrice,
         Number(stock_quantity) || 0,
@@ -382,6 +389,13 @@ export const updateProduct = async (req: Request, res: Response) => {
       });
     }
 
+    if (how_to_use !== undefined && (!how_to_use || !String(how_to_use).trim())) {
+      return res.status(400).json({
+        success: false,
+        message: 'How to use instructions are compulsory.'
+      });
+    }
+
     await connection.beginTransaction();
 
     await connection.execute(
@@ -415,7 +429,7 @@ export const updateProduct = async (req: Request, res: Response) => {
         short_description ? String(short_description).trim() : null,
         full_description ? String(full_description).trim() : null,
         ingredients ? String(ingredients).trim() : null,
-        how_to_use !== undefined ? (how_to_use ? String(how_to_use).trim() : null) : null,
+        how_to_use !== undefined ? String(how_to_use).trim() : null,
         base_price !== undefined ? Number(base_price) : null,
         effectiveSale,
         stock_quantity !== undefined ? Number(stock_quantity) : null,

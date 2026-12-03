@@ -190,6 +190,12 @@ const createProduct = async (req, res) => {
                 message: 'Ingredients list is compulsory.'
             });
         }
+        if (!how_to_use || typeof how_to_use !== 'string' || !how_to_use.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'How to use instructions are compulsory.'
+            });
+        }
         const productId = (0, crypto_1.randomUUID)();
         await connection.beginTransaction();
         await connection.execute(`INSERT INTO products (
@@ -205,7 +211,7 @@ const createProduct = async (req, res) => {
             short_description.trim(),
             full_description.trim(),
             ingredients.trim(),
-            how_to_use ? how_to_use.trim() : null,
+            how_to_use.trim(),
             basePriceNum,
             cleanSalePrice,
             Number(stock_quantity) || 0,
@@ -298,6 +304,12 @@ const updateProduct = async (req, res) => {
                 message: 'Ingredients list is compulsory.'
             });
         }
+        if (how_to_use !== undefined && (!how_to_use || !String(how_to_use).trim())) {
+            return res.status(400).json({
+                success: false,
+                message: 'How to use instructions are compulsory.'
+            });
+        }
         await connection.beginTransaction();
         await connection.execute(`UPDATE products
        SET category_id = COALESCE(?, category_id),
@@ -328,7 +340,7 @@ const updateProduct = async (req, res) => {
             short_description ? String(short_description).trim() : null,
             full_description ? String(full_description).trim() : null,
             ingredients ? String(ingredients).trim() : null,
-            how_to_use !== undefined ? (how_to_use ? String(how_to_use).trim() : null) : null,
+            how_to_use !== undefined ? String(how_to_use).trim() : null,
             base_price !== undefined ? Number(base_price) : null,
             effectiveSale,
             stock_quantity !== undefined ? Number(stock_quantity) : null,

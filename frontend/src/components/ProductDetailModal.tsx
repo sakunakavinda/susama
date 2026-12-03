@@ -553,7 +553,7 @@ export default function ProductDetailModal({
                       <span>💡</span> Recommended Daily Ritual:
                     </span>
                     <p className="text-xs sm:text-sm text-stone-700 leading-relaxed font-light whitespace-pre-line">
-                      {product.how_to_use || 'Dispense a modest quantity into damp palms. Gently massage through scalp to hair tips in circular restorative motions. Rinse thoroughly with lukewarm spring water.'}
+                      {product.how_to_use || ''}
                     </p>
                   </div>
                 </div>

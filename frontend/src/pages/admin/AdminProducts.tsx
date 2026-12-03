@@ -241,6 +241,11 @@ export default function AdminProducts() {
       return;
     }
 
+    if (!formData.how_to_use || !formData.how_to_use.trim()) {
+      setModalFeedback({ type: 'error', text: 'How to use instructions are compulsory.' });
+      return;
+    }
+
     setModalLoading(true);
 
     const payload: any = {
@@ -254,7 +259,7 @@ export default function AdminProducts() {
       short_description: formData.short_description.trim(),
       full_description: formData.full_description.trim(),
       ingredients: formData.ingredients.trim(),
-      how_to_use: formData.how_to_use.trim() || null,
+      how_to_use: formData.how_to_use.trim(),
       tag: formData.tag.trim() || null,
       is_in_stock: formData.is_in_stock,
       is_featured: formData.is_featured,
@@ -847,12 +852,18 @@ export default function AdminProducts() {
                   </div>
 
                   <div>
-                    <label className="block font-mono uppercase text-stone-300 mb-1.5">How To Use</label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block font-mono uppercase text-stone-300">
+                        How To Use <span className="text-amber-400 font-bold">*</span>
+                      </label>
+                      <span className="text-[10px] font-mono text-amber-400/80 uppercase">Compulsory</span>
+                    </div>
                     <textarea
                       rows={2}
                       value={formData.how_to_use}
                       onChange={(e) => setFormData(prev => ({ ...prev, how_to_use: e.target.value }))}
                       placeholder="Apply 2-3 drops to damp curls from mid-length to ends..."
+                      required
                       className="w-full bg-[#0E1015] border border-stone-700 rounded-xl p-3 text-stone-100 focus:outline-none focus:border-[#B48346]"
                     />
                     <p className="text-[11px] text-stone-500 mt-1">Recommended daily ritual or styling instructions.</p>
