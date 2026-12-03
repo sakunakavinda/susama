@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useAuthStore } from './useAuthStore';
 
 export interface CartItem {
   id: string;
@@ -117,6 +118,11 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   addItem: (product, quantity = 1) => {
+    if (!useAuthStore.getState().isAuthenticated) {
+      useAuthStore.getState().openAuthModal('login');
+      return;
+    }
+
     // Guard: Do not add items that are out of stock (0 stock or is_in_stock is false)
     if (
       ((product as any).stock_quantity !== undefined && Number((product as any).stock_quantity) <= 0) ||

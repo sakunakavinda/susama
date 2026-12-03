@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useAuthStore } from './useAuthStore';
 
 export interface WishlistItem {
   id: string;
@@ -93,6 +94,11 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
   items: getInitialWishlist(),
 
   addItem: (product) => {
+    if (!useAuthStore.getState().isAuthenticated) {
+      useAuthStore.getState().openAuthModal('login');
+      return;
+    }
+
     let effectivePrice = 0;
     let originalPrice: number | null = null;
 
