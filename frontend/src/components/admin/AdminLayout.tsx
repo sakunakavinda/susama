@@ -165,8 +165,10 @@ export default function AdminLayout() {
 
             <button
               onClick={() => {
-                logout();
-                navigate('/admin/login');
+                if (window.confirm('Are you sure you want to sign out?')) {
+                  logout();
+                  navigate('/admin/login');
+                }
               }}
               title="Sign Out"
               className="p-2 text-stone-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors flex-shrink-0"

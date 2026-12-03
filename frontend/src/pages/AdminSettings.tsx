@@ -411,7 +411,11 @@ export default function AdminSettings() {
             </div>
 
             <button
-              onClick={handleAdminLogout}
+              onClick={() => {
+                if (window.confirm('Are you sure you want to sign out?')) {
+                  handleAdminLogout();
+                }
+              }}
               className="flex items-center gap-1 text-[11px] font-semibold text-stone-600 hover:text-red-700 bg-stone-100 hover:bg-red-50 border border-stone-200 hover:border-red-200 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
               title="Sign out of Administrator Portal"
             >

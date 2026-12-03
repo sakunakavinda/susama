@@ -281,7 +281,9 @@ export default function Navbar() {
                   <button
                     onClick={() => {
                       setIsProfileDropdownOpen(false);
-                      logout();
+                      if (window.confirm('Are you sure you want to sign out?')) {
+                        logout();
+                      }
                     }}
                     className="w-full text-left px-4 py-2 text-xs text-red-400 hover:bg-red-950/40 hover:text-red-300 transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
@@ -482,8 +484,10 @@ export default function Navbar() {
                   </Link>
                   <button
                     onClick={() => {
-                      logout();
-                      setIsMobileMenuOpen(false);
+                      if (window.confirm('Are you sure you want to sign out?')) {
+                        logout();
+                        setIsMobileMenuOpen(false);
+                      }
                     }}
                     className="p-2 rounded-xl bg-white/60 hover:bg-red-50 text-red-500 border border-white/80 shadow-2xs transition-all cursor-pointer"
                     title="Sign Out"
