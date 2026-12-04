@@ -115,7 +115,7 @@ const createOrder = async (req, res) => {
         await connection.query(`INSERT INTO orders (
         id, customer_id, order_number, subtotal, discount_amount, shipping_fee, total_amount,
         order_status, payment_status, payment_method, bank_transfer_ref, customer_notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, NOW(), NOW())`, [
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, NOW(), NOW())`, [
             orderId,
             customerId,
             orderNumber,

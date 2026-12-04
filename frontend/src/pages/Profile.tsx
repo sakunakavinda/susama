@@ -40,6 +40,7 @@ export default function Profile() {
   // Orders State
   const [orders, setOrders] = useState<any[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  const [trackingOrder, setTrackingOrder] = useState<any | null>(null);
 
   // Fetch orders when orders tab is active
   useEffect(() => {
@@ -474,11 +475,20 @@ export default function Profile() {
                         </span>
                       </div>
 
-                      <div className="text-left sm:text-right">
-                        <span className="text-[10px] text-stone-500 block uppercase font-medium">Total Amount</span>
-                        <span className="text-sm sm:text-base font-bold text-stone-900 font-mono">
-                          LKR {Number(ord.total_amount).toLocaleString()}
-                        </span>
+                      <div className="flex items-center gap-3 text-left sm:text-right">
+                        <div>
+                          <span className="text-[10px] text-stone-500 block uppercase font-medium">Total Amount</span>
+                          <span className="text-sm sm:text-base font-bold text-stone-900 font-mono">
+                            LKR {Number(ord.total_amount).toLocaleString()}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setTrackingOrder(ord)}
+                          className="px-3.5 py-1.5 rounded-full bg-stone-900 hover:bg-brand-primary text-white text-[11px] font-semibold tracking-wider uppercase transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          Track Order
+                        </button>
                       </div>
                     </div>
 
@@ -513,6 +523,111 @@ export default function Profile() {
         )}
 
       </div>
+
+      {/* Order Tracking Timeline Modal */}
+      {trackingOrder && (() => {
+        const steps = [
+          { key: 'pending', label: 'Order Placed', desc: 'Awaiting confirmation from our team' },
+          { key: 'confirmed', label: 'Order Accepted', desc: 'Confirmed and queued for fulfillment' },
+          { key: 'processing', label: 'Processing', desc: 'Carefully preparing & packaging your ritual' },
+          { key: 'shipped', label: 'Shipped', desc: 'On the way with our island courier' },
+          { key: 'delivered', label: 'Delivered', desc: 'Completed & delivered to your doorstep' },
+        ];
+        const status = (trackingOrder.order_status || 'pending').toLowerCase();
+        const isCancelled = status === 'cancelled';
+        const currentIdx = steps.findIndex((s) => s.key === status);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            onClick={() => setTrackingOrder(null)}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-stone-200 space-y-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-stone-100 pb-4">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-brand-primary">
+                    Order Tracking
+                  </span>
+                  <h3 className="text-lg font-heading font-bold text-stone-900 font-mono">
+                    {trackingOrder.order_number}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTrackingOrder(null)}
+                  className="text-stone-400 hover:text-stone-700 text-sm font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+
+              {isCancelled ? (
+                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+                  <p className="font-bold">Order Cancelled</p>
+                  <p className="text-xs text-rose-600 mt-1">
+                    This order has been cancelled. Please contact support if you have any questions.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {steps.map((step, idx) => {
+                    const isCompleted = currentIdx >= idx;
+                    const isCurrent = currentIdx === idx;
+                    return (
+                      <div key={step.key} className="flex items-start gap-3.5">
+                        <div className="flex flex-col items-center">
+                          <div
+                            className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border transition-colors ${
+                              isCurrent
+                                ? 'bg-brand-primary text-white border-brand-primary ring-4 ring-brand-primary/20'
+                                : isCompleted
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-stone-100 text-stone-400 border-stone-200'
+                            }`}
+                          >
+                            {isCompleted ? '✓' : idx + 1}
+                          </div>
+                          {idx < steps.length - 1 && (
+                            <div
+                              className={`w-0.5 h-6 mt-1 ${
+                                currentIdx > idx ? 'bg-emerald-500' : 'bg-stone-200'
+                              }`}
+                            />
+                          )}
+                        </div>
+                        <div className="pt-0.5">
+                          <p
+                            className={`text-sm font-semibold ${
+                              isCurrent
+                                ? 'text-brand-primary'
+                                : isCompleted
+                                ? 'text-stone-900'
+                                : 'text-stone-400'
+                            }`}
+                          >
+                            {step.label}
+                            {isCurrent && (
+                              <span className="ml-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                Current
+                              </span>
+                            )}
+                          </p>
+                          <p className={`text-xs ${isCompleted ? 'text-stone-500' : 'text-stone-400'}`}>
+                            {step.desc}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
