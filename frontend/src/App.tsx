@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Outlet, useLocation } from 'rea
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
+import About from './pages/About';
 import Products from './pages/Products';
 import Profile from './pages/Profile';
 import Checkout from './pages/Checkout';
@@ -93,7 +94,7 @@ function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/order-success/:orderNumber" element={<OrderSuccess />} />
-          <Route path="/about" element={<PlaceholderPage title="About Us (Coming Soon)" />} />
+          <Route path="/about" element={<About />} />
         </Route>
       </Routes>
     </Router>
