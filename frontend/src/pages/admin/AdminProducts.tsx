@@ -66,7 +66,6 @@ export default function AdminProducts() {
     is_in_stock: true,
     is_featured: false,
     is_new_arrival: false,
-    display_on_home: true,
     is_active: true,
     primary_image_url: ''
   });
@@ -130,7 +129,6 @@ export default function AdminProducts() {
       is_in_stock: true,
       is_featured: false,
       is_new_arrival: false,
-      display_on_home: true,
       is_active: true,
       primary_image_url: ''
     });
@@ -156,7 +154,6 @@ export default function AdminProducts() {
       is_in_stock: Boolean(prod.is_in_stock),
       is_featured: Boolean(prod.is_featured),
       is_new_arrival: Boolean(prod.is_new_arrival),
-      display_on_home: prod.display_on_home !== undefined ? Boolean(prod.display_on_home) : true,
       is_active: Boolean(prod.is_active),
       primary_image_url: prod.primary_image || (prod.images && prod.images[0]?.image_url) || ''
     });
@@ -264,7 +261,6 @@ export default function AdminProducts() {
       is_in_stock: formData.is_in_stock,
       is_featured: formData.is_featured,
       is_new_arrival: formData.is_new_arrival,
-      display_on_home: formData.display_on_home,
       is_active: formData.is_active,
       images: formData.primary_image_url ? [{ image_url: formData.primary_image_url, is_primary: true }] : []
     };
@@ -290,8 +286,7 @@ export default function AdminProducts() {
           message: editingProduct 
             ? `Formula "${payload.name}" has been successfully updated with the latest specifications.`
             : `Formula "${payload.name}" has been successfully created and published to the store catalog.`,
-          productName: payload.name,
-          displayOnHome: Boolean(payload.display_on_home)
+          productName: payload.name
         });
         fetchProducts();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -545,16 +540,6 @@ export default function AdminProducts() {
                     {/* Tags */}
                     <td className="py-4 px-6">
                       <div className="flex flex-wrap gap-1">
-                        {p.display_on_home !== false && p.display_on_home !== 0 ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                            Home
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-stone-800 text-stone-500 border border-stone-700/50">
-                            Home Hidden
-                          </span>
-                        )}
                         {p.is_featured ? (
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-amber-500/10 text-amber-300 border border-amber-500/20">
                             Featured
@@ -875,37 +860,6 @@ export default function AdminProducts() {
               <div className="p-4 bg-[#0E1015] rounded-xl border border-stone-800 space-y-4">
                 <div className="text-xs font-mono uppercase text-stone-400 tracking-wider">
                   Store Visibility & Catalog Badges
-                </div>
-
-                {/* Display On Home - Toggle Tick */}
-                <div 
-                  onClick={() => setFormData(prev => ({ ...prev, display_on_home: !prev.display_on_home }))}
-                  className="p-3.5 rounded-xl bg-stone-900/80 border border-stone-700/70 hover:border-[#B48346]/50 transition-colors cursor-pointer select-none"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-5 h-5 rounded-md flex items-center justify-center transition-all ${
-                        formData.display_on_home
-                          ? 'bg-[#B48346] text-stone-950 shadow-sm shadow-[#B48346]/40'
-                          : 'bg-stone-800 border border-stone-600 text-transparent'
-                      }`}>
-                        <HiCheck className="w-3.5 h-3.5 stroke-[3]" />
-                      </div>
-                      <div>
-                        <span className="font-medium text-stone-200 text-sm block">Display on Home</span>
-                        <span className="text-[11px] text-stone-400 block">
-                          Toggle tick to display this product on the main landing page showcase
-                        </span>
-                      </div>
-                    </div>
-                    <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono uppercase ${
-                      formData.display_on_home
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : 'bg-stone-800 text-stone-500 border border-stone-700'
-                    }`}>
-                      {formData.display_on_home ? '✓ Home Visible' : 'Home Hidden'}
-                    </span>
-                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1">

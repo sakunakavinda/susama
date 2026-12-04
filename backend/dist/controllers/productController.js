@@ -26,7 +26,6 @@ const getProducts = async (req, res) => {
         p.is_in_stock,
         p.is_featured,
         p.is_new_arrival,
-        p.display_on_home,
         p.tag,
         p.rating,
         p.reviews,
@@ -140,7 +139,7 @@ exports.getProductByIdOrSlug = getProductByIdOrSlug;
 const createProduct = async (req, res) => {
     const connection = await db_1.pool.getConnection();
     try {
-        const { category_id, name, slug, sku, short_description, full_description, ingredients, how_to_use, base_price, sale_price, stock_quantity, is_in_stock = true, is_featured = false, is_new_arrival = false, display_on_home = true, tag = null, rating = 5.0, reviews = 0, images = [] } = req.body;
+        const { category_id, name, slug, sku, short_description, full_description, ingredients, how_to_use, base_price, sale_price, stock_quantity, is_in_stock = true, is_featured = false, is_new_arrival = false, tag = null, rating = 5.0, reviews = 0, images = [] } = req.body;
         if (!category_id || !name || !slug || base_price === undefined) {
             return res.status(400).json({
                 success: false,
@@ -201,8 +200,8 @@ const createProduct = async (req, res) => {
         await connection.execute(`INSERT INTO products (
         id, category_id, name, slug, sku, short_description, full_description, 
         ingredients, how_to_use, base_price, sale_price, stock_quantity, 
-        is_in_stock, is_featured, is_new_arrival, display_on_home, tag, rating, reviews, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`, [
+        is_in_stock, is_featured, is_new_arrival, tag, rating, reviews, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`, [
             productId,
             category_id,
             name.trim(),
@@ -218,7 +217,6 @@ const createProduct = async (req, res) => {
             Boolean(is_in_stock),
             Boolean(is_featured),
             Boolean(is_new_arrival),
-            Boolean(display_on_home),
             tag ? tag.trim() : null,
             Number(rating) || 5.0,
             Number(reviews) || 0
@@ -259,7 +257,7 @@ const updateProduct = async (req, res) => {
     const connection = await db_1.pool.getConnection();
     try {
         const { id } = req.params;
-        const { category_id, name, slug, sku, short_description, full_description, ingredients, how_to_use, base_price, sale_price, stock_quantity, is_in_stock, is_featured, is_new_arrival, display_on_home, tag, rating, reviews, is_active, images } = req.body;
+        const { category_id, name, slug, sku, short_description, full_description, ingredients, how_to_use, base_price, sale_price, stock_quantity, is_in_stock, is_featured, is_new_arrival, tag, rating, reviews, is_active, images } = req.body;
         const [existing] = await connection.query('SELECT * FROM products WHERE id = ?', [id]);
         if (existing.length === 0) {
             return res.status(404).json({
@@ -326,7 +324,6 @@ const updateProduct = async (req, res) => {
            is_in_stock = COALESCE(?, is_in_stock),
            is_featured = COALESCE(?, is_featured),
            is_new_arrival = COALESCE(?, is_new_arrival),
-           display_on_home = COALESCE(?, display_on_home),
            tag = ?,
            rating = COALESCE(?, rating),
            reviews = COALESCE(?, reviews),
@@ -347,7 +344,6 @@ const updateProduct = async (req, res) => {
             is_in_stock !== undefined ? Boolean(is_in_stock) : null,
             is_featured !== undefined ? Boolean(is_featured) : null,
             is_new_arrival !== undefined ? Boolean(is_new_arrival) : null,
-            display_on_home !== undefined ? Boolean(display_on_home) : null,
             tag !== undefined ? (tag ? String(tag).trim() : null) : null,
             rating !== undefined ? Number(rating) : null,
             reviews !== undefined ? Number(reviews) : null,

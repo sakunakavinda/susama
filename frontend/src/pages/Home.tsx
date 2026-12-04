@@ -56,7 +56,8 @@ interface ProductItem {
   ingredients?: string;
   how_to_use?: string;
   sku?: string;
-  display_on_home?: boolean | number;
+  is_featured?: boolean | number;
+  is_new_arrival?: boolean | number;
   stock_quantity?: number;
   is_in_stock?: boolean | number;
 }
@@ -273,7 +274,8 @@ export default function Home() {
             reviews: item.reviews ? Number(item.reviews) : 0,
             stock_quantity: item.stock_quantity !== undefined ? Number(item.stock_quantity) : 0,
             is_in_stock: Boolean(item.is_in_stock),
-            display_on_home: item.display_on_home !== undefined ? Boolean(item.display_on_home) : true
+            is_featured: Boolean(item.is_featured),
+            is_new_arrival: Boolean(item.is_new_arrival)
           }));
           setProducts(mapped);
         }
@@ -373,9 +375,9 @@ const filteredProducts = products.filter((prod) => {
 });
 
 
-  // Most Loved Formulations (display_on_home = 1) & 5-Second Infinite Forward Autoscroll
+  // Most Loved Formulations (is_featured = 1) & 5-Second Infinite Forward Autoscroll
   const bestsellerProducts = products.filter(
-    (p) => p.display_on_home === true || p.display_on_home === 1 || String(p.display_on_home) === '1'
+    (p) => p.is_featured === true || p.is_featured === 1 || String(p.is_featured) === '1'
   );
   // Slides array with clones at both ends for seamless forward wrapping: [last, ...items, first]
   const bestsellerSlides = bestsellerProducts.length > 1
@@ -808,7 +810,7 @@ const filteredProducts = products.filter((prod) => {
             <div
               className="flex h-full"
               style={{
-                transform: `translateX(-${currentIndex * 100}%)`,
+                transform: `translateX(-${(bestsellerProducts.length > 1 ? currentIndex : 0) * 100}%)`,
                 transition: isTransitioning ? 'transform 700ms cubic-bezier(0.4, 0, 0.2, 1)' : 'none'
               }}
               onTransitionEnd={handleTransitionEnd}
@@ -843,13 +845,22 @@ const filteredProducts = products.filter((prod) => {
                       }}
                     />
 
-                    {/* Top Badges: Tag & Index counter */}
-                    <div className="absolute top-5 left-4 sm:top-8 sm:left-10 z-20">
-                      <span className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white text-[11px] sm:text-sm font-black tracking-widest uppercase shadow-xl flex items-center gap-1.5 sm:gap-2 border border-amber-300/40 backdrop-blur-md">
-                        <HiSparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-200 animate-pulse" />
-                        {prod.tag ? prod.tag.toUpperCase() : 'MOST LOVED'}
-                      </span>
-                    </div>
+                    {/* Top Badges: New Arrival, Promotional Tag & Index counter */}
+                    {(prod.is_new_arrival || prod.tag) && (
+                      <div className="absolute top-5 left-4 sm:top-8 sm:left-10 z-20 flex flex-wrap items-center gap-2">
+                        {Boolean(prod.is_new_arrival) && (
+                          <span className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-stone-950/85 text-amber-300 text-[11px] sm:text-sm font-black tracking-widest uppercase shadow-xl border border-amber-400/40 backdrop-blur-md">
+                            NEW ARRIVAL
+                          </span>
+                        )}
+                        {prod.tag && (
+                          <span className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-white text-[11px] sm:text-sm font-black tracking-widest uppercase shadow-xl flex items-center gap-1.5 sm:gap-2 border border-amber-300/40 backdrop-blur-md">
+                            <HiSparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-200 animate-pulse" />
+                            {prod.tag.toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div className="absolute top-5 right-4 sm:top-8 sm:right-10 z-20 flex items-center gap-2">
                       <span className="px-3 py-1.5 sm:px-3.5 sm:py-1.5 rounded-full bg-black/60 backdrop-blur-md text-white/90 text-xs sm:text-sm font-bold tracking-widest border border-white/20 shadow-md">
@@ -1229,9 +1240,18 @@ const filteredProducts = products.filter((prod) => {
                           Out of stock
                         </span>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-full bg-brand-primary text-white text-[9px] font-bold tracking-widest uppercase shadow-xs">
-                          {prod.tag || 'HAIR CARE'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {Boolean(prod.is_new_arrival) && (
+                            <span className="px-2.5 py-1 rounded-full bg-stone-900/90 text-amber-300 border border-amber-400/30 text-[9px] font-bold tracking-widest uppercase shadow-xs">
+                              New Arrival
+                            </span>
+                          )}
+                          {prod.tag && (
+                            <span className="px-2.5 py-1 rounded-full bg-brand-primary text-white text-[9px] font-bold tracking-widest uppercase shadow-xs">
+                              {prod.tag}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                     <button

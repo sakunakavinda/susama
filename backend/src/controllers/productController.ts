@@ -26,7 +26,6 @@ export const getProducts = async (req: Request, res: Response) => {
         p.is_in_stock,
         p.is_featured,
         p.is_new_arrival,
-        p.display_on_home,
         p.tag,
         p.rating,
         p.reviews,
@@ -174,7 +173,6 @@ export const createProduct = async (req: Request, res: Response) => {
       is_in_stock = true,
       is_featured = false,
       is_new_arrival = false,
-      display_on_home = true,
       tag = null,
       rating = 5.0,
       reviews = 0,
@@ -251,8 +249,8 @@ export const createProduct = async (req: Request, res: Response) => {
       `INSERT INTO products (
         id, category_id, name, slug, sku, short_description, full_description, 
         ingredients, how_to_use, base_price, sale_price, stock_quantity, 
-        is_in_stock, is_featured, is_new_arrival, display_on_home, tag, rating, reviews, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`,
+        is_in_stock, is_featured, is_new_arrival, tag, rating, reviews, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`,
       [
         productId,
         category_id,
@@ -269,7 +267,6 @@ export const createProduct = async (req: Request, res: Response) => {
         Boolean(is_in_stock),
         Boolean(is_featured),
         Boolean(is_new_arrival),
-        Boolean(display_on_home),
         tag ? tag.trim() : null,
         Number(rating) || 5.0,
         Number(reviews) || 0
@@ -330,7 +327,6 @@ export const updateProduct = async (req: Request, res: Response) => {
       is_in_stock,
       is_featured,
       is_new_arrival,
-      display_on_home,
       tag,
       rating,
       reviews,
@@ -414,7 +410,6 @@ export const updateProduct = async (req: Request, res: Response) => {
            is_in_stock = COALESCE(?, is_in_stock),
            is_featured = COALESCE(?, is_featured),
            is_new_arrival = COALESCE(?, is_new_arrival),
-           display_on_home = COALESCE(?, display_on_home),
            tag = ?,
            rating = COALESCE(?, rating),
            reviews = COALESCE(?, reviews),
@@ -436,7 +431,6 @@ export const updateProduct = async (req: Request, res: Response) => {
         is_in_stock !== undefined ? Boolean(is_in_stock) : null,
         is_featured !== undefined ? Boolean(is_featured) : null,
         is_new_arrival !== undefined ? Boolean(is_new_arrival) : null,
-        display_on_home !== undefined ? Boolean(display_on_home) : null,
         tag !== undefined ? (tag ? String(tag).trim() : null) : null,
         rating !== undefined ? Number(rating) : null,
         reviews !== undefined ? Number(reviews) : null,

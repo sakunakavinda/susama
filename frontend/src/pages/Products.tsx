@@ -332,9 +332,18 @@ export default function Products() {
                             Out of stock
                           </span>
                         ) : (
-                          <span className="px-3 py-1 rounded-full bg-brand-primary/95 backdrop-blur-md text-white text-[9px] sm:text-[10px] font-bold tracking-widest uppercase shadow">
-                            {prod.tag || 'HAIR CARE'}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {Boolean(prod.is_new_arrival) && (
+                              <span className="px-3 py-1 rounded-full bg-stone-900/90 backdrop-blur-md text-amber-300 border border-amber-400/30 text-[9px] sm:text-[10px] font-bold tracking-widest uppercase shadow">
+                                New Arrival
+                              </span>
+                            )}
+                            {prod.tag && (
+                              <span className="px-3 py-1 rounded-full bg-brand-primary/95 backdrop-blur-md text-white text-[9px] sm:text-[10px] font-bold tracking-widest uppercase shadow">
+                                {prod.tag}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
                       

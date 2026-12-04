@@ -301,9 +301,16 @@ export default function ProductDetailModal({
                       </span>
                     ) : (
                       <>
-                        <span className="px-3 py-1 rounded-full bg-brand-primary text-white text-[10px] font-bold tracking-widest uppercase shadow-sm">
-                          {product.tag || '100% BOTANICAL'}
-                        </span>
+                        {Boolean(product.is_new_arrival) && (
+                          <span className="px-3 py-1 rounded-full bg-stone-900 text-amber-300 border border-amber-400/30 text-[10px] font-bold tracking-widest uppercase shadow-sm">
+                            New Arrival
+                          </span>
+                        )}
+                        {product.tag && (
+                          <span className="px-3 py-1 rounded-full bg-brand-primary text-white text-[10px] font-bold tracking-widest uppercase shadow-sm">
+                            {product.tag}
+                          </span>
+                        )}
                         {hasDiscount && (
                           <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-stone-950 font-black text-[9px] tracking-wider uppercase shadow-xs">
                             -{discountPercent}% OFF
