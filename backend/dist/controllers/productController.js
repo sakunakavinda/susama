@@ -327,7 +327,7 @@ const updateProduct = async (req, res) => {
            is_featured = COALESCE(?, is_featured),
            is_new_arrival = COALESCE(?, is_new_arrival),
            display_on_home = COALESCE(?, display_on_home),
-           tag = COALESCE(?, tag),
+           tag = ?,
            rating = COALESCE(?, rating),
            reviews = COALESCE(?, reviews),
            is_active = COALESCE(?, is_active),
