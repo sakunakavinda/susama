@@ -210,6 +210,11 @@ export default function Checkout() {
         }))
       };
 
+      if (!window.confirm('Are you sure you want to place this order?')) {
+        setIsSubmitting(false);
+        return;
+      }
+
       const res = await fetch('http://localhost:5001/api/orders', {
         method: 'POST',
         headers,
