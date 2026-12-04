@@ -75,10 +75,10 @@ export default function Footer() {
               Colombo, Sri Lanka
             </p>
             <p className="text-xs text-gray-400">
-              support@susama.lk
+              susamabysamadhi@gmail.com
             </p>
             <p className="text-xs text-gray-400">
-              +94 11 234 5678
+              +94 76 971 3169
             </p>
           </div>
 
