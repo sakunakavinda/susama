@@ -85,51 +85,6 @@ interface OverallReviewsStats {
   rating_breakdown: Record<number, number>;
 }
 
-const DEFAULT_OVERALL_REVIEWS: ReviewItem[] = [
-  {
-    id: '1',
-    customer_name: 'Dilini Senanayake',
-    rating: 5,
-    title: 'Exceptional luxury packaging and swift delivery',
-    comment: 'Ordered on Monday morning and received the package in Colombo by Tuesday afternoon. The gold-accented frosted amber glass bottles feel so luxurious on my vanity.',
-  },
-  {
-    id: '2',
-    customer_name: 'Kavinda Wickramasinghe',
-    rating: 5,
-    title: 'Finally, genuine salon-grade botanical haircare in Sri Lanka',
-    comment: 'SUSÁMÁ has completely raised the bar for Sri Lankan beauty brands. The aromas are naturally subtle rather than artificial, and customer care was wonderful.',
-  },
-  {
-    id: '3',
-    customer_name: 'Tharushi Jayawardena',
-    rating: 5,
-    title: 'Transformed my whole weekly hair ritual',
-    comment: 'I have sensitive scalp and usually dread trying new formulations. Every single product I received has been so gentle, non-irritating, and truly therapeutic.',
-  },
-  {
-    id: '4',
-    customer_name: 'Anoma Rathnayake',
-    rating: 5,
-    title: 'Authentic island botanicals that actually work',
-    comment: 'From the damask rose water to Ceylon sandalwood mists, you can instantly tell the ingredients are pure grade. My daughter and I are both hooked on the SUSÁMÁ ritual.',
-  },
-  {
-    id: '5',
-    customer_name: 'Ruwantha Perera',
-    rating: 5,
-    title: 'Unmatched quality and fast delivery to Galle',
-    comment: 'Delivered all the way down south to Galle in 2 days. The formulas work wonders against the coastal humidity and frizz. Will definitely order the full bundle again.',
-  },
-  {
-    id: '6',
-    customer_name: 'Shanika De Silva',
-    rating: 5,
-    title: 'The best local haircare investment I have made',
-    comment: 'Salon quality results right at home. It is so refreshing to see a Sri Lankan cosmetics brand delivering world-class formulations with genuine sulfate-free integrity.',
-  }
-];
-
 export default function Home() {
   const navigate = useNavigate();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -1458,7 +1413,7 @@ const filteredProducts = products.filter((prod) => {
             <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
               <div className="flex flex-col items-center justify-center w-24 h-24 rounded-2xl bg-amber-50/70 border border-amber-100/80 shrink-0">
                 <span className="text-3xl sm:text-4xl font-extrabold text-gray-900 font-heading">
-                  {overallStats?.average_rating ? Number(overallStats.average_rating).toFixed(1) : '4.9'}
+                  {overallStats?.average_rating ? Number(overallStats.average_rating).toFixed(1) : '0.0'}
                 </span>
                 <span className="text-[10px] font-bold text-amber-700 uppercase tracking-widest mt-0.5">
                   out of 5.0
@@ -1471,22 +1426,22 @@ const filteredProducts = products.filter((prod) => {
                     <HiStar
                       key={i}
                       className={`w-5 h-5 ${
-                        i < Math.round(overallStats?.average_rating || 4.9)
+                        i < Math.round(overallStats?.average_rating || 0)
                           ? 'fill-current text-amber-400'
                           : 'text-gray-200'
                       }`}
                     />
                   ))}
                   <span className="ml-2 text-xs font-bold text-gray-800">
-                    {overallStats?.average_rating ? Number(overallStats.average_rating).toFixed(1) : '4.9'} Rating
+                    {overallStats?.average_rating ? Number(overallStats.average_rating).toFixed(1) : '0.0'} Rating
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 font-light">
-                  Based on <strong className="font-semibold text-gray-800">{overallStats?.total_reviews || overallReviews.length || 8}</strong> verified customer experiences in Sri Lanka
+                  Based on <strong className="font-semibold text-gray-800">{overallStats?.total_reviews ?? overallReviews.length}</strong> verified customer experiences in Sri Lanka
                 </p>
                 <div className="flex items-center justify-center sm:justify-start gap-2 mt-2">
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
-                    <HiCheck className="w-3 h-3" /> {overallStats?.recommendation_percentage || 100}% Satisfaction
+                    <HiCheck className="w-3 h-3" /> {overallStats?.recommendation_percentage ?? 0}% Satisfaction
                   </span>
                   <span className="text-[11px] text-gray-400 font-light">• Island-wide Delivery</span>
                 </div>
@@ -1511,7 +1466,7 @@ const filteredProducts = products.filter((prod) => {
               onScroll={handleMobileScroll}
               className="flex gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory px-4 py-2 touch-pan-x"
             >
-              {(overallReviews.length > 0 ? overallReviews : DEFAULT_OVERALL_REVIEWS).map((review, i) => (
+              {overallReviews.map((review, i) => (
                 <div 
                   key={`mobile-${review.id || i}`}
                   className="w-[84vw] max-w-[340px] shrink-0 snap-center bg-white rounded-3xl p-5 shadow-xs border border-gray-100 flex flex-col justify-between select-none"
@@ -1561,7 +1516,7 @@ const filteredProducts = products.filter((prod) => {
             {/* Mobile Pagination Dots & Arrow Controls */}
             <div className="flex items-center justify-between px-4 pt-4">
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-                {(overallReviews.length > 0 ? overallReviews : DEFAULT_OVERALL_REVIEWS).map((_, dotIdx) => (
+                {overallReviews.map((_, dotIdx) => (
                   <button
                     key={dotIdx}
                     onClick={() => scrollToMobileReview(dotIdx)}
@@ -1582,8 +1537,8 @@ const filteredProducts = products.filter((prod) => {
                   <HiChevronLeft className="w-4 h-4" />
                 </button>
                 <button
-                  onClick={() => scrollToMobileReview(Math.min((overallReviews.length > 0 ? overallReviews : DEFAULT_OVERALL_REVIEWS).length - 1, mobileReviewIndex + 1))}
-                  disabled={mobileReviewIndex === (overallReviews.length > 0 ? overallReviews : DEFAULT_OVERALL_REVIEWS).length - 1}
+                  onClick={() => scrollToMobileReview(Math.min(overallReviews.length - 1, mobileReviewIndex + 1))}
+                  disabled={mobileReviewIndex >= overallReviews.length - 1}
                   aria-label="Next review"
                   className="w-8 h-8 rounded-full bg-white shadow-xs border border-gray-200 text-gray-700 flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed hover:bg-gray-50 active:scale-95 transition-all"
                 >
@@ -1602,7 +1557,7 @@ const filteredProducts = products.filter((prod) => {
             <div className="animate-marquee-continuous flex group-hover:[animation-play-state:paused]">
               {/* Track 1 */}
               <div className="flex gap-6 lg:gap-8 shrink-0 pr-6 lg:pr-8">
-                {(overallReviews.length > 0 ? overallReviews : DEFAULT_OVERALL_REVIEWS).map((review, i) => (
+                {overallReviews.map((review, i) => (
                   <div 
                     key={`desktop-1-${review.id || i}`}
                     className="w-[380px] shrink-0 bg-white rounded-3xl p-7 shadow-xs border border-gray-100/90 flex flex-col justify-between hover:shadow-lg transition-shadow duration-300 select-none"
@@ -1646,7 +1601,7 @@ const filteredProducts = products.filter((prod) => {
 
               {/* Track 2 (Exact Duplicate for Seamless Loop) */}
               <div className="flex gap-6 lg:gap-8 shrink-0 pr-6 lg:pr-8" aria-hidden="true">
-                {(overallReviews.length > 0 ? overallReviews : DEFAULT_OVERALL_REVIEWS).map((review, i) => (
+                {overallReviews.map((review, i) => (
                   <div 
                     key={`desktop-2-${review.id || i}`}
                     className="w-[380px] shrink-0 bg-white rounded-3xl p-7 shadow-xs border border-gray-100/90 flex flex-col justify-between hover:shadow-lg transition-shadow duration-300 select-none"
