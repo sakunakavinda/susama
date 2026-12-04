@@ -123,7 +123,15 @@ export const updateCategory = async (req: Request, res: Response) => {
            sort_order = COALESCE(?, sort_order),
            is_active = COALESCE(?, is_active)
        WHERE id = ?`,
-      [name, slug, description, image_url, sort_order, is_active, id]
+      [
+        name ?? null,
+        slug ?? null,
+        description ?? null,
+        image_url ?? null,
+        sort_order ?? null,
+        is_active ?? null,
+        id
+      ]
     );
 
     res.json({
