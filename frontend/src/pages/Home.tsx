@@ -268,7 +268,7 @@ export default function Home() {
               ? `LKR ${Number(item.sale_price).toLocaleString()}`
               : `LKR ${Number(item.base_price).toLocaleString()}`,
             image: item.primary_image || item.image_url || '',
-            tag: item.tag || (item.is_new_arrival ? 'NEW ARRIVAL' : (item.is_featured ? 'BESTSELLER' : undefined)),
+            tag: item.tag || undefined,
             rating: item.rating ? Number(item.rating) : 5.0,
             reviews: item.reviews ? Number(item.reviews) : 0,
             stock_quantity: item.stock_quantity !== undefined ? Number(item.stock_quantity) : 0,

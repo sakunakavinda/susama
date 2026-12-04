@@ -105,7 +105,7 @@ export default function Products() {
             ...item,
             base_price: Number(item.base_price),
             sale_price: item.sale_price ? Number(item.sale_price) : null,
-            tag: item.tag || (item.is_new_arrival ? 'NEW ARRIVAL' : (item.is_featured ? 'BESTSELLER' : undefined)),
+            tag: item.tag || undefined,
             rating: item.rating ? Number(item.rating) : 5.0,
             reviews: item.reviews ? Number(item.reviews) : 0,
             primary_image: item.primary_image || item.image_url || ''
