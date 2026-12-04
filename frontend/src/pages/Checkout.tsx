@@ -48,6 +48,7 @@ export default function Checkout() {
   // Payment State: only 'cod' or 'bank_transfer'
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'bank_transfer'>('cod');
   const [bankRef, setBankRef] = useState('');
+  const [bankTransactionTime, setBankTransactionTime] = useState('');
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [bankDetails, setBankDetails] = useState({
     bank_name: 'Commercial Bank',
@@ -179,6 +180,10 @@ export default function Checkout() {
       setErrorMessage('Please provide your Bank Deposit Reference or Transaction Slip ID.');
       return;
     }
+    if (paymentMethod === 'bank_transfer' && !bankTransactionTime.trim()) {
+      setErrorMessage('Please provide the Bank Transfer Transaction Time.');
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -201,6 +206,7 @@ export default function Checkout() {
         postal_code: postalCode.trim() || null,
         payment_method: paymentMethod,
         bank_transfer_ref: paymentMethod === 'bank_transfer' ? bankRef.trim() : null,
+        bank_transfer_time: paymentMethod === 'bank_transfer' ? bankTransactionTime.trim() || null : null,
         customer_notes: notes.trim() || null,
         items: items.map((i) => ({
           id: i.id,
@@ -591,18 +597,33 @@ export default function Checkout() {
                           </div>
                         </div>
 
-                        <div>
-                          <label className="block text-[11px] font-medium text-stone-700 mb-1">
-                            Bank Deposit Reference / Slip Number <span className="text-amber-600">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            required={paymentMethod === 'bank_transfer'}
-                            value={bankRef}
-                            onChange={(e) => setBankRef(e.target.value)}
-                            placeholder="e.g. Ref #89201 or Deposit Slip Number"
-                            className="w-full px-3 py-2 bg-white border border-stone-300 rounded-md text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary shadow-2xs"
-                          />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                              Bank Deposit Reference / Slip Number <span className="text-amber-600">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              required={paymentMethod === 'bank_transfer'}
+                              value={bankRef}
+                              onChange={(e) => setBankRef(e.target.value)}
+                              placeholder="e.g. Ref #89201 or Deposit Slip Number"
+                              className="w-full px-3 py-2 bg-white border border-stone-300 rounded-md text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary shadow-2xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-stone-700 mb-1">
+                              Transaction Time <span className="text-amber-600">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              required={paymentMethod === 'bank_transfer'}
+                              value={bankTransactionTime}
+                              onChange={(e) => setBankTransactionTime(e.target.value)}
+                              placeholder="e.g. 2:30 PM or 14:30"
+                              className="w-full px-3 py-2 bg-white border border-stone-300 rounded-md text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary shadow-2xs"
+                            />
+                          </div>
                         </div>
                       </div>
                     )}

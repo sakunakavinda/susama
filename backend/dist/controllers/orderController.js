@@ -6,7 +6,7 @@ const db_1 = require("../config/db");
 const createOrder = async (req, res) => {
     const connection = await db_1.pool.getConnection();
     try {
-        const { customer_name, customer_email, customer_phone, address_line1, address_line2, city, district, postal_code, items, payment_method, bank_transfer_ref, customer_notes } = req.body;
+        const { customer_name, customer_email, customer_phone, address_line1, address_line2, city, district, postal_code, items, payment_method, bank_transfer_ref, bank_transfer_time, customer_notes } = req.body;
         // Validation
         if (!customer_name || !customer_phone || !address_line1 || !city) {
             return res.status(400).json({
@@ -114,8 +114,8 @@ const createOrder = async (req, res) => {
         // Insert order record
         await connection.query(`INSERT INTO orders (
         id, customer_id, order_number, subtotal, discount_amount, shipping_fee, total_amount,
-        order_status, payment_status, payment_method, bank_transfer_ref, customer_notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, NOW(), NOW())`, [
+        order_status, payment_status, payment_method, bank_transfer_ref, bank_transfer_time, customer_notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, NOW(), NOW())`, [
             orderId,
             customerId,
             orderNumber,
@@ -126,6 +126,7 @@ const createOrder = async (req, res) => {
             payment_method === 'cod' ? 'unpaid' : 'pending_verification',
             payment_method,
             bank_transfer_ref?.trim() || null,
+            bank_transfer_time?.trim() || null,
             customer_notes?.trim() || null
         ]);
         // Insert order items with product_id verification

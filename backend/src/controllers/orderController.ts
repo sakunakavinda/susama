@@ -18,6 +18,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
       items,
       payment_method,
       bank_transfer_ref,
+      bank_transfer_time,
       customer_notes
     } = req.body;
 
@@ -157,8 +158,8 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
     await connection.query(
       `INSERT INTO orders (
         id, customer_id, order_number, subtotal, discount_amount, shipping_fee, total_amount,
-        order_status, payment_status, payment_method, bank_transfer_ref, customer_notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, NOW(), NOW())`,
+        order_status, payment_status, payment_method, bank_transfer_ref, bank_transfer_time, customer_notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, NOW(), NOW())`,
       [
         orderId,
         customerId,
@@ -170,6 +171,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
         payment_method === 'cod' ? 'unpaid' : 'pending_verification',
         payment_method,
         bank_transfer_ref?.trim() || null,
+        bank_transfer_time?.trim() || null,
         customer_notes?.trim() || null
       ]
     );

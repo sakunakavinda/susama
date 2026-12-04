@@ -491,6 +491,9 @@ export default function AdminOrders() {
                   <p className="text-sm font-mono text-purple-200">
                     Slip Reference / Transaction ID: <span className="font-bold underline">{selectedOrder.bank_transfer_ref || 'None provided by customer'}</span>
                   </p>
+                  <p className="text-sm font-mono text-purple-200">
+                    Transaction Time: <span className="font-bold">{selectedOrder.bank_transfer_time || 'Not provided'}</span>
+                  </p>
                   <p className="text-[11px] text-stone-300">
                     Corporate Account: Commercial Bank (Torrington) - SUSÁMÁ (PVT) LTD
                   </p>

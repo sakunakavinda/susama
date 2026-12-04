@@ -54,7 +54,7 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
     // Recent 6 Orders
     const [recentOrders]: any = await pool.query(
       `SELECT o.id, o.order_number, o.total_amount, o.order_status, o.payment_status, 
-              o.payment_method, o.bank_transfer_ref, o.created_at,
+              o.payment_method, o.bank_transfer_ref, o.bank_transfer_time, o.created_at,
               c.name AS customer_name, c.email AS customer_email, c.phone AS customer_phone
        FROM orders o
        JOIN customers c ON o.customer_id = c.id
