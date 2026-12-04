@@ -625,12 +625,6 @@ const filteredProducts = products.filter((prod) => {
             >
               Shop the Collection <HiArrowRight className="w-4 h-4" />
             </Link>
-            <Link
-              to="/about"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/30 text-white font-medium px-8 sm:px-9 py-3.5 sm:py-4 rounded-full text-xs sm:text-sm tracking-widest uppercase transition-all duration-300 hover:-translate-y-0.5"
-            >
-              Our Story
-            </Link>
           </div>
         </div>
 
