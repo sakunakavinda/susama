@@ -4,6 +4,7 @@ import {
   getDashboardStats,
   getAdminOrders,
   getAdminOrderById,
+  getAdminOrderHistory,
   updateOrderStatus,
   getAdminProducts,
   getAdminReviews,
@@ -29,6 +30,7 @@ router.get('/stats', getDashboardStats);
 // 2. Orders Management
 router.get('/orders', getAdminOrders);
 router.get('/orders/:id', getAdminOrderById);
+router.get('/orders/:id/history', getAdminOrderHistory);
 router.put('/orders/:id/status', updateOrderStatus);
 router.get('/orders/:orderId/payment-proofs', getAdminOrderProofs);
 router.get('/payment-proofs/:proofId/file', getAdminProofFile);

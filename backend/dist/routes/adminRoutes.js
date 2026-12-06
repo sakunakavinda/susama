@@ -12,6 +12,7 @@ router.get('/stats', adminController_1.getDashboardStats);
 // 2. Orders Management
 router.get('/orders', adminController_1.getAdminOrders);
 router.get('/orders/:id', adminController_1.getAdminOrderById);
+router.get('/orders/:id/history', adminController_1.getAdminOrderHistory);
 router.put('/orders/:id/status', adminController_1.updateOrderStatus);
 router.get('/orders/:orderId/payment-proofs', paymentProofController_1.getAdminOrderProofs);
 router.get('/payment-proofs/:proofId/file', paymentProofController_1.getAdminProofFile);

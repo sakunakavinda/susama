@@ -243,6 +243,53 @@ export const getAdminOrderById = async (req: AuthenticatedRequest, res: Response
   }
 };
 
+// 3b. Get Single Order Status & Payment History
+export const getAdminOrderHistory = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const rawId = req.params.id;
+    const id = typeof rawId === 'string' ? rawId.trim() : '';
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID' });
+    }
+
+    const [orders]: any = await pool.query(
+      `SELECT id FROM orders WHERE id = ? OR order_number = ? LIMIT 1`,
+      [id, id]
+    );
+
+    if (!orders || orders.length === 0) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    const orderId = orders[0].id;
+    const [historyRows]: any = await pool.query(
+      `SELECT osh.id,
+              osh.order_id,
+              osh.previous_order_status,
+              osh.new_order_status,
+              osh.previous_payment_status,
+              osh.new_payment_status,
+              osh.changed_by,
+              a.name AS admin_name,
+              osh.note,
+              osh.created_at
+       FROM order_status_history osh
+       LEFT JOIN admin_users a ON osh.changed_by = a.id
+       WHERE osh.order_id = ?
+       ORDER BY osh.created_at ASC, osh.id ASC`,
+      [orderId]
+    );
+
+    return res.json({
+      success: true,
+      data: historyRows
+    });
+  } catch (error: any) {
+    console.error('Error fetching order history:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch order history' });
+  }
+};
+
 // 4. Update Order Status & Payment Status
 export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response) => {
   const connection = await pool.getConnection();

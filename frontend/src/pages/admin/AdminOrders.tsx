@@ -40,6 +40,12 @@ export default function AdminOrders() {
   // Modal / Detail drawer
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [modalTab, setModalTab] = useState<'overview' | 'items' | 'payment' | 'fulfilment' | 'history'>('overview');
+  const [history, setHistory] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyLoadedOrderId, setHistoryLoadedOrderId] = useState<string | null>(null);
+  const historyAbortRef = useRef<AbortController | null>(null);
+  const historySeqRef = useRef(0);
 
   // Payment Proofs Review State
   const [proofs, setProofs] = useState<any[]>([]);
@@ -296,8 +302,74 @@ export default function AdminOrders() {
     setEditDeliveryNotes(order.delivery_notes || '');
     setShowCancelConfirm(false);
     setModalTab('overview');
+    setHistory([]);
+    setHistoryError(null);
+    setHistoryLoadedOrderId(null);
     setUpdateMsg(null);
   };
+
+  const fetchOrderHistory = async (orderId: string) => {
+    if (historyAbortRef.current) {
+      historyAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    historyAbortRef.current = controller;
+    const seq = ++historySeqRef.current;
+
+    setHistoryLoading(true);
+    setHistoryError(null);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/orders/${encodeURIComponent(orderId)}/history`, {
+        headers: getAuthHeaders(),
+        signal: controller.signal
+      });
+      const data = await res.json();
+      if (seq !== historySeqRef.current) return;
+
+      if (res.ok && data.success) {
+        setHistory(Array.isArray(data.data) ? data.data : []);
+        setHistoryLoadedOrderId(orderId);
+      } else {
+        setHistoryError(data.message || 'Failed to load order history');
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || seq !== historySeqRef.current) return;
+      setHistoryError(err?.message || 'Failed to load order history');
+    } finally {
+      if (seq === historySeqRef.current) {
+        setHistoryLoading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedOrder) {
+      historySeqRef.current++;
+      if (historyAbortRef.current) {
+        historyAbortRef.current.abort();
+        historyAbortRef.current = null;
+      }
+      setHistory([]);
+      setHistoryError(null);
+      setHistoryLoading(false);
+      setHistoryLoadedOrderId(null);
+      return;
+    }
+    if (modalTab === 'history' && historyLoadedOrderId !== selectedOrder.id) {
+      fetchOrderHistory(selectedOrder.id);
+    }
+  }, [selectedOrder?.id, modalTab, historyLoadedOrderId]);
+
+  useEffect(() => {
+    return () => {
+      historySeqRef.current++;
+      if (historyAbortRef.current) {
+        historyAbortRef.current.abort();
+        historyAbortRef.current = null;
+      }
+    };
+  }, []);
 
   const handleUpdateStatus = async (confirmedCancel = false) => {
     if (!selectedOrder) return;
@@ -735,13 +807,106 @@ export default function AdminOrders() {
               </div>
 
               {modalTab === 'history' && (
-                <div className="bg-[#0E1015] border border-stone-800/80 rounded-xl p-5 text-xs text-stone-300 space-y-2">
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#B48346] font-semibold">
-                    Order Status &amp; Payment History
-                  </h3>
-                  <p className="text-stone-400">
-                    Order status and payment audit history will be connected in Stage 5.8C3.
-                  </p>
+                <div className="bg-[#0E1015] border border-stone-800/80 rounded-xl p-5 text-xs text-stone-300 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-mono uppercase tracking-wider text-[#B48346] font-semibold">
+                      Order Status &amp; Payment History
+                    </h3>
+                    {historyLoadedOrderId === selectedOrder.id && !historyLoading && (
+                      <button
+                        type="button"
+                        onClick={() => fetchOrderHistory(selectedOrder.id)}
+                        className="text-[11px] font-mono text-stone-400 hover:text-white underline cursor-pointer"
+                      >
+                        Refresh
+                      </button>
+                    )}
+                  </div>
+
+                  {historyLoading && (
+                    <div className="py-6 text-center text-stone-400 font-mono">
+                      Loading order history...
+                    </div>
+                  )}
+
+                  {!historyLoading && historyError && (
+                    <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-center justify-between gap-3">
+                      <span>{historyError}</span>
+                      <button
+                        type="button"
+                        onClick={() => fetchOrderHistory(selectedOrder.id)}
+                        className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-mono uppercase text-[11px] cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
+
+                  {!historyLoading && !historyError && history.length === 0 && (
+                    <div className="py-6 text-center text-stone-400">
+                      No history records found for this order.
+                    </div>
+                  )}
+
+                  {!historyLoading && !historyError && history.length > 0 && (
+                    <div className="space-y-3">
+                      {history.map((entry: any) => {
+                        const isInitial = !entry.previous_order_status && !entry.previous_payment_status;
+                        const actorLabel = entry.admin_name
+                          ? entry.admin_name
+                          : isInitial
+                          ? 'Customer'
+                          : 'System';
+                        return (
+                          <div
+                            key={entry.id}
+                            className="p-3.5 rounded-xl bg-[#141820] border border-stone-800 space-y-1.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-mono text-[11px] text-[#F3C082]">
+                                {isInitial ? 'Order Created' : 'Status / Payment Update'} • {actorLabel}
+                              </span>
+                              <span className="font-mono text-[11px] text-stone-400">
+                                {new Date(entry.created_at).toLocaleString('en-LK')}
+                              </span>
+                            </div>
+
+                            {entry.new_order_status && (
+                              <div className="text-stone-200">
+                                <span className="text-stone-400">Order: </span>
+                                {entry.previous_order_status ? (
+                                  <>
+                                    <span className="font-mono">{entry.previous_order_status}</span>
+                                    <span className="mx-1.5 text-stone-500">→</span>
+                                  </>
+                                ) : null}
+                                <span className="font-mono font-semibold text-white">{entry.new_order_status}</span>
+                              </div>
+                            )}
+
+                            {entry.new_payment_status && (
+                              <div className="text-stone-200">
+                                <span className="text-stone-400">Payment: </span>
+                                {entry.previous_payment_status ? (
+                                  <>
+                                    <span className="font-mono">{entry.previous_payment_status}</span>
+                                    <span className="mx-1.5 text-stone-500">→</span>
+                                  </>
+                                ) : null}
+                                <span className="font-mono font-semibold text-white">{entry.new_payment_status}</span>
+                              </div>
+                            )}
+
+                            {entry.note && (
+                              <p className="text-stone-300 text-[11px] pt-0.5">
+                                {entry.note}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 

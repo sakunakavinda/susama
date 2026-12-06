@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getAdminSubscribers = exports.deleteReview = exports.updateReviewApproval = exports.getAdminReviews = exports.getAdminProducts = exports.updateOrderStatus = exports.getAdminOrderById = exports.getAdminOrders = exports.getDashboardStats = void 0;
+exports.getAdminSubscribers = exports.deleteReview = exports.updateReviewApproval = exports.getAdminReviews = exports.getAdminProducts = exports.updateOrderStatus = exports.getAdminOrderHistory = exports.getAdminOrderById = exports.getAdminOrders = exports.getDashboardStats = void 0;
 const crypto_1 = __importDefault(require("crypto"));
 const db_1 = require("../config/db");
 // 1. Executive Dashboard KPIs & Analytics
@@ -194,6 +194,44 @@ const getAdminOrderById = async (req, res) => {
     }
 };
 exports.getAdminOrderById = getAdminOrderById;
+// 3b. Get Single Order Status & Payment History
+const getAdminOrderHistory = async (req, res) => {
+    try {
+        const rawId = req.params.id;
+        const id = typeof rawId === 'string' ? rawId.trim() : '';
+        if (!id) {
+            return res.status(400).json({ success: false, message: 'Invalid order ID' });
+        }
+        const [orders] = await db_1.pool.query(`SELECT id FROM orders WHERE id = ? OR order_number = ? LIMIT 1`, [id, id]);
+        if (!orders || orders.length === 0) {
+            return res.status(404).json({ success: false, message: 'Order not found' });
+        }
+        const orderId = orders[0].id;
+        const [historyRows] = await db_1.pool.query(`SELECT osh.id,
+              osh.order_id,
+              osh.previous_order_status,
+              osh.new_order_status,
+              osh.previous_payment_status,
+              osh.new_payment_status,
+              osh.changed_by,
+              a.name AS admin_name,
+              osh.note,
+              osh.created_at
+       FROM order_status_history osh
+       LEFT JOIN admin_users a ON osh.changed_by = a.id
+       WHERE osh.order_id = ?
+       ORDER BY osh.created_at ASC, osh.id ASC`, [orderId]);
+        return res.json({
+            success: true,
+            data: historyRows
+        });
+    }
+    catch (error) {
+        console.error('Error fetching order history:', error);
+        return res.status(500).json({ success: false, message: 'Failed to fetch order history' });
+    }
+};
+exports.getAdminOrderHistory = getAdminOrderHistory;
 // 4. Update Order Status & Payment Status
 const updateOrderStatus = async (req, res) => {
     const connection = await db_1.pool.getConnection();
