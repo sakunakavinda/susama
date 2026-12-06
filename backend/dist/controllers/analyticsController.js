@@ -284,13 +284,13 @@ const getAdminAnalytics = async (req, res) => {
         (SELECT COUNT(*) FROM (
           SELECT customer_id
           FROM orders
-          WHERE order_status != 'cancelled'
+          WHERE order_status != 'cancelled' AND customer_id IS NOT NULL
           GROUP BY customer_id
           HAVING COUNT(*) >= 2
         ) rc) AS repeat_customers_all_time,
         (SELECT COUNT(DISTINCT customer_id)
          FROM orders
-         WHERE created_at >= ? AND created_at < ? AND order_status != 'cancelled') AS active_customers_in_period`, [currStartTs, currEndTs, currStartTs, currEndTs]);
+         WHERE created_at >= ? AND created_at < ? AND order_status != 'cancelled' AND customer_id IS NOT NULL) AS active_customers_in_period`, [currStartTs, currEndTs, currStartTs, currEndTs]);
         const custStats = custStatsRows[0] || {};
         const [districtRows] = await db_1.pool.query(`SELECT
         COALESCE(NULLIF(TRIM(district), ''), 'Unspecified') AS district,
@@ -386,6 +386,7 @@ const getAdminAnalytics = async (req, res) => {
                     repeat_customers_all_time: Number(custStats.repeat_customers_all_time || 0),
                     repeat_customer_definition: 'Distinct customers with >= 2 non-cancelled orders',
                     active_customers_in_period: Number(custStats.active_customers_in_period || 0),
+                    top_districts_scope: 'all_time_customer_snapshot',
                     top_districts: districtRows.map((d) => ({
                         district: d.district,
                         customer_count: Number(d.customer_count || 0)
