@@ -1,15 +1,28 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAdminStore } from '../../store/useAdminStore';
+import { API_BASE_URL } from '../../config/api';
 import {
   HiOutlineBuildingLibrary,
   HiOutlineTruck,
   HiOutlineCheckCircle,
-  HiOutlineFilm
+  HiOutlineFilm,
+  HiOutlineShieldCheck,
+  HiOutlineKey,
+  HiOutlineExclamationCircle
 } from 'react-icons/hi2';
 
+interface AdminProfile {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  last_login: string | null;
+  created_at: string;
+}
+
 export default function AdminSettings() {
-  const { getAuthHeaders } = useAdminStore();
-  const [activeTab, setActiveTab] = useState<'bank' | 'shipping' | 'ritual'>('bank');
+  const { getAuthHeaders, adminUser } = useAdminStore();
+  const [activeTab, setActiveTab] = useState<'bank' | 'shipping' | 'ritual' | 'account'>('bank');
 
   // Bank State
   const [bankName, setBankName] = useState('');
@@ -33,8 +46,40 @@ export default function AdminSettings() {
   const [isRitualLoading, setIsRitualLoading] = useState(false);
   const [ritualMsg, setRitualMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Load Settings from DB
+  // Admin Account & Password State
+  const [adminProfile, setAdminProfile] = useState<AdminProfile | null>(null);
+  const [isProfileLoading, setIsProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const fetchAdminProfile = useCallback(async () => {
+    setIsProfileLoading(true);
+    setProfileError(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/profile`, {
+        headers: getAuthHeaders()
+      });
+      const data = await res.json();
+      const profile = data?.data?.admin || data?.admin;
+      if (res.ok && data.success && profile) {
+        setAdminProfile(profile);
+      } else {
+        setProfileError(data?.message || 'Unable to load administrator profile.');
+      }
+    } catch {
+      setProfileError('Failed to connect to backend server.');
+    } finally {
+      setIsProfileLoading(false);
+    }
+  }, [getAuthHeaders]);
+
+  // Load Settings & Admin Profile from DB
   useEffect(() => {
+    fetchAdminProfile();
     // Bank
     fetch('http://localhost:5001/api/settings/bank')
       .then(res => res.json())
@@ -71,7 +116,7 @@ export default function AdminSettings() {
         }
       })
       .catch(err => console.error('Error fetching ritual video settings:', err));
-  }, []);
+  }, [fetchAdminProfile]);
 
   // Save Bank
   const handleSaveBank = async (e: React.FormEvent) => {
@@ -161,6 +206,51 @@ export default function AdminSettings() {
     }
   };
 
+  // Change Admin Password
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordMsg(null);
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPasswordMsg({ type: 'error', text: 'Please fill in all password fields.' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({ type: 'error', text: 'New password and confirmation do not match.' });
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/change-password`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+          confirm_password: confirmPassword
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setPasswordMsg({ type: 'success', text: data.message || 'Password changed successfully.' });
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      } else {
+        setPasswordMsg({ type: 'error', text: data.message || 'Failed to change password.' });
+      }
+    } catch {
+      setPasswordMsg({ type: 'error', text: 'Failed to connect to backend server.' });
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -169,12 +259,12 @@ export default function AdminSettings() {
           Store &amp; Corporate Settings
         </h1>
         <p className="text-xs text-stone-300 mt-1">
-          Configure corporate bank credentials for transfer checkout, delivery tariffs, and hero ritual media.
+          Configure corporate bank credentials, delivery tariffs, hero ritual media, and your administrator account.
         </p>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-stone-800 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-stone-800 pb-3">
         <button
           onClick={() => setActiveTab('bank')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
@@ -209,6 +299,18 @@ export default function AdminSettings() {
         >
           <HiOutlineFilm className="w-4 h-4" />
           <span>Ritual Motion Video</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('account')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+            activeTab === 'account'
+              ? 'bg-[#B48346] text-white font-medium shadow-sm'
+              : 'bg-[#141820] text-stone-400 hover:text-white border border-stone-800'
+          }`}
+        >
+          <HiOutlineShieldCheck className="w-4 h-4" />
+          <span>Account &amp; Security</span>
         </button>
       </div>
 
@@ -451,6 +553,151 @@ export default function AdminSettings() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {/* TAB 4: ACCOUNT & SECURITY */}
+      {activeTab === 'account' && (
+        <div className="space-y-6 max-w-3xl">
+          {/* Administrator Profile Card */}
+          <div className="bg-[#141820] border border-stone-800/90 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-heading text-lg font-medium text-white flex items-center gap-2">
+                  <HiOutlineShieldCheck className="w-5 h-5 text-[#B48346]" />
+                  <span>Administrator Profile</span>
+                </h2>
+                <p className="text-xs text-stone-300 mt-1">
+                  Your executive console credentials are strictly separated from storefront customer accounts.
+                </p>
+              </div>
+              {isProfileLoading && (
+                <span className="text-xs font-mono text-[#F3C082] animate-pulse">Loading...</span>
+              )}
+            </div>
+
+            {profileError && !isProfileLoading && (
+              <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <HiOutlineExclamationCircle className="w-4 h-4 flex-shrink-0" />
+                  <span>{profileError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchAdminProfile}
+                  className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-mono uppercase tracking-wider text-[11px] cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {(adminProfile || adminUser) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="bg-[#0E1015] border border-stone-800 rounded-xl p-4">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-stone-400 mb-1">Full Name</p>
+                  <p className="text-sm font-medium text-stone-100">{adminProfile?.name || adminUser?.name}</p>
+                </div>
+                <div className="bg-[#0E1015] border border-stone-800 rounded-xl p-4">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-stone-400 mb-1">Email Address</p>
+                  <p className="text-sm font-medium text-stone-100">{adminProfile?.email || adminUser?.email}</p>
+                </div>
+                <div className="bg-[#0E1015] border border-stone-800 rounded-xl p-4">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-stone-400 mb-1">Role</p>
+                  <p className="text-sm font-medium text-stone-100 capitalize">{adminProfile?.role || adminUser?.role}</p>
+                </div>
+                <div className="bg-[#0E1015] border border-stone-800 rounded-xl p-4">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-stone-400 mb-1">Last Login</p>
+                  <p className="text-sm font-medium text-stone-100">
+                    {adminProfile
+                      ? adminProfile.last_login
+                        ? new Date(adminProfile.last_login).toLocaleString()
+                        : 'Never'
+                      : isProfileLoading
+                      ? 'Loading...'
+                      : 'Unavailable'}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Change Password Card */}
+          <div className="bg-[#141820] border border-stone-800/90 rounded-2xl p-6 sm:p-8 shadow-xl">
+            <div className="mb-6">
+              <h2 className="font-heading text-lg font-medium text-white flex items-center gap-2">
+                <HiOutlineKey className="w-5 h-5 text-[#B48346]" />
+                <span>Change Password</span>
+              </h2>
+              <p className="text-xs text-stone-300 mt-1">
+                Update your administrator password. Must be at least 6 characters.
+              </p>
+            </div>
+
+            {passwordMsg && (
+              <div
+                className={`p-4 rounded-xl text-xs flex items-center gap-2 mb-6 ${
+                  passwordMsg.type === 'success'
+                    ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
+                    : 'bg-rose-500/10 text-rose-300 border border-rose-500/20'
+                }`}
+              >
+                <HiOutlineCheckCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{passwordMsg.text}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleChangePassword} className="space-y-4 text-xs font-mono">
+              <div>
+                <label className="block uppercase text-stone-300 mb-1.5">Current Password *</label>
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter current password"
+                  required
+                  className="w-full bg-[#0E1015] border border-stone-700 rounded-xl p-3 text-stone-100 focus:outline-none focus:border-[#B48346]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block uppercase text-stone-300 mb-1.5">New Password *</label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
+                    minLength={6}
+                    required
+                    className="w-full bg-[#0E1015] border border-stone-700 rounded-xl p-3 text-stone-100 focus:outline-none focus:border-[#B48346]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block uppercase text-stone-300 mb-1.5">Confirm New Password *</label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    minLength={6}
+                    required
+                    className="w-full bg-[#0E1015] border border-stone-700 rounded-xl p-3 text-stone-100 focus:outline-none focus:border-[#B48346]"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={isChangingPassword}
+                  className="px-6 py-2.5 bg-gradient-to-r from-[#B48346] to-[#966730] hover:from-[#C79456] text-white uppercase tracking-wider rounded-xl transition-all shadow-md cursor-pointer disabled:opacity-50"
+                >
+                  {isChangingPassword ? 'Updating...' : 'Change Password'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

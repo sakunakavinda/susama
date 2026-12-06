@@ -10,7 +10,9 @@ import {
   getAdminReviews,
   updateReviewApproval,
   deleteReview,
-  getAdminSubscribers
+  getAdminSubscribers,
+  getAdminProfile,
+  changeAdminPassword
 } from '../controllers/adminController';
 import {
   getAdminOrderProofs,
@@ -49,5 +51,9 @@ router.delete('/reviews/:id', deleteReview);
 
 // 5. VIP Newsletter Subscribers
 router.get('/subscribers', getAdminSubscribers);
+
+// 6. Admin Account & Security
+router.get('/profile', getAdminProfile);
+router.post('/change-password', changeAdminPassword);
 
 export default router;

@@ -28,4 +28,7 @@ router.put('/reviews/:id/approve', adminController_1.updateReviewApproval);
 router.delete('/reviews/:id', adminController_1.deleteReview);
 // 5. VIP Newsletter Subscribers
 router.get('/subscribers', adminController_1.getAdminSubscribers);
+// 6. Admin Account & Security
+router.get('/profile', adminController_1.getAdminProfile);
+router.post('/change-password', adminController_1.changeAdminPassword);
 exports.default = router;

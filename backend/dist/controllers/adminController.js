@@ -3,7 +3,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getAdminSubscribers = exports.deleteReview = exports.updateReviewApproval = exports.getAdminReviews = exports.getAdminProducts = exports.updateOrderStatus = exports.getAdminOrderHistory = exports.getAdminOrderById = exports.getAdminOrders = exports.getDashboardStats = void 0;
+exports.getAdminSubscribers = exports.changeAdminPassword = exports.getAdminProfile = exports.deleteReview = exports.updateReviewApproval = exports.getAdminReviews = exports.getAdminProducts = exports.updateOrderStatus = exports.getAdminOrderHistory = exports.getAdminOrderById = exports.getAdminOrders = exports.getDashboardStats = void 0;
+const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const crypto_1 = __importDefault(require("crypto"));
 const db_1 = require("../config/db");
 // 1. Executive Dashboard KPIs & Analytics
@@ -797,6 +798,78 @@ const deleteReview = async (req, res) => {
     }
 };
 exports.deleteReview = deleteReview;
+// 9. Get Logged-in Admin Profile Details
+const getAdminProfile = async (req, res) => {
+    try {
+        const adminId = req.admin?.id;
+        if (!adminId) {
+            return res.status(401).json({ success: false, message: 'Administrator authentication required.' });
+        }
+        const [rows] = await db_1.pool.query('SELECT id, email, name, role, last_login, created_at FROM admin_users WHERE id = ? LIMIT 1', [adminId]);
+        if (!rows || rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Administrator account not found.' });
+        }
+        return res.json({
+            success: true,
+            data: { admin: rows[0] }
+        });
+    }
+    catch (error) {
+        console.error('Error fetching admin profile:', error);
+        return res.status(500).json({ success: false, message: 'Failed to fetch administrator profile.' });
+    }
+};
+exports.getAdminProfile = getAdminProfile;
+// 10. Change Logged-in Admin Password
+const changeAdminPassword = async (req, res) => {
+    try {
+        const adminId = req.admin?.id;
+        if (!adminId) {
+            return res.status(401).json({ success: false, message: 'Administrator authentication required.' });
+        }
+        const { current_password, new_password, confirm_password } = req.body;
+        if (!current_password || !new_password || !confirm_password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Current password, new password, and confirm password are all required.'
+            });
+        }
+        if (new_password !== confirm_password) {
+            return res.status(400).json({
+                success: false,
+                message: 'New password and confirm password do not match.'
+            });
+        }
+        if (new_password.length < 6) {
+            return res.status(400).json({
+                success: false,
+                message: 'New password must be at least 6 characters.'
+            });
+        }
+        const [rows] = await db_1.pool.query('SELECT id, password FROM admin_users WHERE id = ? LIMIT 1', [adminId]);
+        if (!rows || rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Administrator account not found.' });
+        }
+        const isMatch = await bcryptjs_1.default.compare(current_password, rows[0].password);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, message: 'Current password is incorrect.' });
+        }
+        const hashedPassword = await bcryptjs_1.default.hash(new_password, 10);
+        await db_1.pool.query('UPDATE admin_users SET password = ?, updated_at = NOW() WHERE id = ?', [
+            hashedPassword,
+            adminId
+        ]);
+        return res.json({
+            success: true,
+            message: 'Password changed successfully.'
+        });
+    }
+    catch (error) {
+        console.error('Error changing admin password:', error);
+        return res.status(500).json({ success: false, message: 'Failed to change password.' });
+    }
+};
+exports.changeAdminPassword = changeAdminPassword;
 // 9. Admin Newsletter Subscribers
 const getAdminSubscribers = async (req, res) => {
     try {

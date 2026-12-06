@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { pool } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
@@ -987,6 +988,95 @@ export const deleteReview = async (req: AuthenticatedRequest, res: Response) => 
   } catch (error: any) {
     console.error('Error deleting review:', error);
     return res.status(500).json({ success: false, message: 'Failed to delete review', error: error.message });
+  }
+};
+
+// 9. Get Logged-in Admin Profile Details
+export const getAdminProfile = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminId = req.admin?.id;
+    if (!adminId) {
+      return res.status(401).json({ success: false, message: 'Administrator authentication required.' });
+    }
+
+    const [rows]: any = await pool.query(
+      'SELECT id, email, name, role, last_login, created_at FROM admin_users WHERE id = ? LIMIT 1',
+      [adminId]
+    );
+
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Administrator account not found.' });
+    }
+
+    return res.json({
+      success: true,
+      data: { admin: rows[0] }
+    });
+  } catch (error: any) {
+    console.error('Error fetching admin profile:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch administrator profile.' });
+  }
+};
+
+// 10. Change Logged-in Admin Password
+export const changeAdminPassword = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminId = req.admin?.id;
+    if (!adminId) {
+      return res.status(401).json({ success: false, message: 'Administrator authentication required.' });
+    }
+
+    const { current_password, new_password, confirm_password } = req.body;
+
+    if (!current_password || !new_password || !confirm_password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password, new password, and confirm password are all required.'
+      });
+    }
+
+    if (new_password !== confirm_password) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password and confirm password do not match.'
+      });
+    }
+
+    if (new_password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters.'
+      });
+    }
+
+    const [rows]: any = await pool.query(
+      'SELECT id, password FROM admin_users WHERE id = ? LIMIT 1',
+      [adminId]
+    );
+
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Administrator account not found.' });
+    }
+
+    const isMatch = await bcrypt.compare(current_password, rows[0].password);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Current password is incorrect.' });
+    }
+
+    const hashedPassword = await bcrypt.hash(new_password, 10);
+
+    await pool.query('UPDATE admin_users SET password = ?, updated_at = NOW() WHERE id = ?', [
+      hashedPassword,
+      adminId
+    ]);
+
+    return res.json({
+      success: true,
+      message: 'Password changed successfully.'
+    });
+  } catch (error: any) {
+    console.error('Error changing admin password:', error);
+    return res.status(500).json({ success: false, message: 'Failed to change password.' });
   }
 };
 
