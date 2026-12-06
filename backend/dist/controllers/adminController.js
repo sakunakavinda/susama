@@ -219,7 +219,7 @@ const updateOrderStatus = async (req, res) => {
         }
         const hasShipmentFieldUpdate = courierParsed.provided || trackingParsed.provided || deliveryNotesParsed.provided;
         await connection.beginTransaction();
-        const [existing] = await connection.query(`SELECT id, order_status, payment_status, payment_method, stock_deducted,
+        const [existing] = await connection.query(`SELECT id, order_status, payment_status, payment_method, stock_deducted, stock_restored,
               courier_name, tracking_number, shipped_at, delivered_at, delivery_notes
        FROM orders
        WHERE id = ? OR order_number = ?
@@ -364,6 +364,153 @@ const updateOrderStatus = async (req, res) => {
                     order_status: 'confirmed',
                     payment_status: prevPaymentStatus,
                     admin_notes
+                }
+            });
+        }
+        // Transactional order cancellation & stock restoration
+        if (order_status === 'cancelled') {
+            const CANCELLABLE_STATUSES = ['pending', 'confirmed', 'processing'];
+            if (!CANCELLABLE_STATUSES.includes(prevOrderStatus)) {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: `Cannot cancel order in '${prevOrderStatus}' status.`
+                });
+            }
+            if (payment_status && payment_status !== prevPaymentStatus) {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: 'Cannot change payment status while cancelling an order.'
+                });
+            }
+            if (prevOrderStatus === 'pending') {
+                if (Number(order.stock_deducted) !== 0 || Number(order.stock_restored) !== 0) {
+                    await connection.rollback();
+                    return res.status(409).json({
+                        success: false,
+                        message: 'Pending order has inconsistent inventory flags and cannot be cancelled.'
+                    });
+                }
+            }
+            let nextStockRestored = Number(order.stock_restored);
+            if (prevOrderStatus === 'confirmed' || prevOrderStatus === 'processing') {
+                if (Number(order.stock_deducted) !== 1 || Number(order.stock_restored) !== 0) {
+                    await connection.rollback();
+                    return res.status(409).json({
+                        success: false,
+                        message: 'Order stock state is not eligible for cancellation restoration.'
+                    });
+                }
+                const [aggregatedItems] = await connection.query(`SELECT product_id, SUM(quantity) AS total_qty
+           FROM order_items
+           WHERE order_id = ?
+           GROUP BY product_id
+           ORDER BY product_id ASC`, [orderId]);
+                if (!aggregatedItems || aggregatedItems.length === 0) {
+                    await connection.rollback();
+                    return res.status(400).json({
+                        success: false,
+                        message: 'Cannot cancel and restore stock for an order with no items.'
+                    });
+                }
+                const productIds = aggregatedItems.map((item) => item.product_id);
+                const placeholders = productIds.map(() => '?').join(', ');
+                const [lockedProducts] = await connection.query(`SELECT id, name, stock_quantity
+           FROM products
+           WHERE id IN (${placeholders})
+           ORDER BY id ASC
+           FOR UPDATE`, productIds);
+                const productMap = new Map();
+                for (const prod of lockedProducts) {
+                    productMap.set(prod.id, prod);
+                }
+                for (const item of aggregatedItems) {
+                    const prod = productMap.get(item.product_id);
+                    const qty = Number(item.total_qty);
+                    if (!Number.isInteger(qty) || qty <= 0) {
+                        await connection.rollback();
+                        return res.status(400).json({
+                            success: false,
+                            message: 'Order contains invalid item quantity.'
+                        });
+                    }
+                    if (!prod) {
+                        await connection.rollback();
+                        return res.status(400).json({
+                            success: false,
+                            message: `Product ${item.product_id} not found for stock restoration.`
+                        });
+                    }
+                }
+                for (const item of aggregatedItems) {
+                    const prod = productMap.get(item.product_id);
+                    const qty = Number(item.total_qty);
+                    const prevStock = Number(prod.stock_quantity);
+                    const newStock = prevStock + qty;
+                    await connection.query(`UPDATE products
+             SET stock_quantity = ?,
+                 is_in_stock = ?,
+                 updated_at = NOW()
+             WHERE id = ?`, [newStock, newStock > 0 ? 1 : 0, prod.id]);
+                    const movementId = crypto_1.default.randomUUID();
+                    await connection.query(`INSERT INTO inventory_movements (
+              id, product_id, order_id, movement_type, quantity_delta, previous_stock, new_stock, note, performed_by
+            ) VALUES (?, ?, ?, 'order_cancel_restock', ?, ?, ?, ?, ?)`, [
+                        movementId,
+                        prod.id,
+                        orderId,
+                        qty,
+                        prevStock,
+                        newStock,
+                        `Order cancelled (${id})`,
+                        adminId
+                    ]);
+                }
+                nextStockRestored = 1;
+            }
+            await connection.query(`UPDATE orders SET
+          order_status = 'cancelled',
+          cancelled_at = CURRENT_TIMESTAMP,
+          stock_restored = ?,
+          admin_notes = COALESCE(?, admin_notes),
+          updated_at = NOW()
+         WHERE id = ?`, [nextStockRestored, admin_notes || null, orderId]);
+            const historyId = crypto_1.default.randomUUID();
+            await connection.query(`INSERT INTO order_status_history (
+          id, order_id, previous_order_status, new_order_status, previous_payment_status, new_payment_status, changed_by, note
+        ) VALUES (?, ?, ?, 'cancelled', ?, ?, ?, ?)`, [
+                historyId,
+                orderId,
+                prevOrderStatus,
+                prevPaymentStatus,
+                prevPaymentStatus,
+                adminId,
+                admin_notes || 'Order cancelled by administrator'
+            ]);
+            const [cancelledRows] = await connection.query(`SELECT order_status, payment_status, admin_notes, cancelled_at, stock_deducted, stock_restored,
+                courier_name, tracking_number, shipped_at, delivered_at, delivery_notes
+         FROM orders
+         WHERE id = ?
+         LIMIT 1`, [orderId]);
+            const cancelledOrder = cancelledRows[0];
+            await connection.commit();
+            return res.json({
+                success: true,
+                message: 'Order cancelled successfully!',
+                data: {
+                    order_id: orderId,
+                    order_status: cancelledOrder.order_status,
+                    payment_status: cancelledOrder.payment_status,
+                    admin_notes: cancelledOrder.admin_notes,
+                    cancelled_at: cancelledOrder.cancelled_at,
+                    stock_deducted: cancelledOrder.stock_deducted,
+                    stock_restored: cancelledOrder.stock_restored,
+                    courier_name: cancelledOrder.courier_name,
+                    tracking_number: cancelledOrder.tracking_number,
+                    shipped_at: cancelledOrder.shipped_at,
+                    delivered_at: cancelledOrder.delivered_at,
+                    delivery_notes: cancelledOrder.delivery_notes
                 }
             });
         }

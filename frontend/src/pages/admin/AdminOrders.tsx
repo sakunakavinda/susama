@@ -202,6 +202,7 @@ export default function AdminOrders() {
   const [editCourierName, setEditCourierName] = useState('');
   const [editTrackingNumber, setEditTrackingNumber] = useState('');
   const [editDeliveryNotes, setEditDeliveryNotes] = useState('');
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -258,11 +259,22 @@ export default function AdminOrders() {
     setEditCourierName(order.courier_name || '');
     setEditTrackingNumber(order.tracking_number || '');
     setEditDeliveryNotes(order.delivery_notes || '');
+    setShowCancelConfirm(false);
     setUpdateMsg(null);
   };
 
-  const handleUpdateStatus = async () => {
+  const handleUpdateStatus = async (confirmedCancel = false) => {
     if (!selectedOrder) return;
+
+    if (
+      editOrderStatus === 'cancelled' &&
+      selectedOrder.order_status !== 'cancelled' &&
+      !confirmedCancel
+    ) {
+      setShowCancelConfirm(true);
+      return;
+    }
+
     setUpdating(true);
     setUpdateMsg(null);
 
@@ -271,7 +283,8 @@ export default function AdminOrders() {
       editOrderStatus !== 'cancelled';
     const payload: Record<string, any> = {
       order_status: editOrderStatus,
-      payment_status: editPaymentStatus,
+      payment_status:
+        editOrderStatus === 'cancelled' ? selectedOrder.payment_status : editPaymentStatus,
       admin_notes: editAdminNotes
     };
 
@@ -587,7 +600,13 @@ export default function AdminOrders() {
                     </label>
                     <select
                       value={editOrderStatus}
-                      onChange={(e) => setEditOrderStatus(e.target.value)}
+                      onChange={(e) => {
+                        const nextStatus = e.target.value;
+                        setEditOrderStatus(nextStatus);
+                        if (nextStatus !== 'cancelled') {
+                          setShowCancelConfirm(false);
+                        }
+                      }}
                       className="w-full bg-[#141820] border border-stone-700 rounded-xl p-2.5 text-xs text-stone-100 focus:outline-none focus:border-[#B48346]"
                     >
                       <option value="pending">Pending (Awaiting Confirmation)</option>
@@ -595,7 +614,12 @@ export default function AdminOrders() {
                       <option value="processing">Processing (Packaging in Lab)</option>
                       <option value="shipped">Shipped (With Island Courier)</option>
                       <option value="delivered">Delivered (Completed)</option>
-                      <option value="cancelled">Cancelled</option>
+                      <option
+                        value="cancelled"
+                        disabled={['shipped', 'delivered'].includes(selectedOrder.order_status)}
+                      >
+                        Cancelled
+                      </option>
                     </select>
                   </div>
 
@@ -698,7 +722,7 @@ export default function AdminOrders() {
                     />
                   </div>
 
-                  {(selectedOrder.shipped_at || selectedOrder.delivered_at) && (
+                  {(selectedOrder.shipped_at || selectedOrder.delivered_at || selectedOrder.cancelled_at) && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#141820]/60 border border-stone-800 rounded-xl p-3">
                       {selectedOrder.shipped_at && (
                         <div>
@@ -712,13 +736,59 @@ export default function AdminOrders() {
                           <span className="text-stone-200">{new Date(selectedOrder.delivered_at).toLocaleString('en-LK')}</span>
                         </div>
                       )}
+                      {selectedOrder.order_status === 'cancelled' && selectedOrder.cancelled_at && (
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase text-stone-400">Cancelled At</span>
+                          <span className="text-rose-300">{new Date(selectedOrder.cancelled_at).toLocaleString('en-LK')}</span>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
 
+                {showCancelConfirm && (
+                  <div className="mb-4 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs space-y-3">
+                    <p className="font-mono uppercase tracking-wider text-rose-300 font-semibold">
+                      Confirm Order Cancellation
+                    </p>
+                    <ul className="list-disc pl-4 space-y-1 text-stone-200">
+                      <li>Pending orders will be cancelled without stock restoration.</li>
+                      <li>Confirmed and processing orders will be cancelled and their deducted stock restored.</li>
+                      <li>Shipped and delivered orders cannot be cancelled.</li>
+                      <li>Cancellation does not automatically refund a paid order.</li>
+                    </ul>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowCancelConfirm(false);
+                          if (
+                            editOrderStatus === 'cancelled' &&
+                            selectedOrder.order_status !== 'cancelled'
+                          ) {
+                            handleUpdateStatus(true);
+                          }
+                        }}
+                        disabled={updating}
+                        className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-mono uppercase tracking-wider rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        Confirm Cancellation
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowCancelConfirm(false)}
+                        disabled={updating}
+                        className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-mono uppercase tracking-wider rounded-lg transition-colors cursor-pointer"
+                      >
+                        Go Back
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  onClick={handleUpdateStatus}
+                  onClick={() => handleUpdateStatus(false)}
                   disabled={updating}
                   className="px-5 py-2.5 bg-gradient-to-r from-[#B48346] to-[#966730] hover:from-[#C79456] text-white text-xs font-mono uppercase tracking-wider rounded-xl transition-all shadow-md disabled:opacity-50 cursor-pointer flex items-center gap-2"
                 >
