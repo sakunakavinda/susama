@@ -20,6 +20,16 @@ export default function AdminOrders() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [summary, setSummary] = useState({
+    total_orders: 0,
+    pending_orders: 0,
+    processing_orders: 0,
+    shipped_orders: 0,
+    delivered_orders: 0
+  });
+  const ordersFetchSeqRef = useRef(0);
 
   // Filters
   const [search, setSearch] = useState(searchParams.get('search') || '');
@@ -29,6 +39,7 @@ export default function AdminOrders() {
 
   // Modal / Detail drawer
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [modalTab, setModalTab] = useState<'overview' | 'items' | 'payment' | 'fulfilment' | 'history'>('overview');
 
   // Payment Proofs Review State
   const [proofs, setProofs] = useState<any[]>([]);
@@ -204,22 +215,39 @@ export default function AdminOrders() {
   const [editDeliveryNotes, setEditDeliveryNotes] = useState('');
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (
+    targetPage = page,
+    targetPageSize = pageSize,
+    overrides?: { search?: string; status?: string; payment_status?: string; payment_method?: string }
+  ) => {
+    const seq = ++ordersFetchSeqRef.current;
     setLoading(true);
     try {
+      const activeSearch = overrides?.search !== undefined ? overrides.search : search;
+      const activeStatus = overrides?.status !== undefined ? overrides.status : statusFilter;
+      const activePayment = overrides?.payment_status !== undefined ? overrides.payment_status : paymentFilter;
+      const activeMethod = overrides?.payment_method !== undefined ? overrides.payment_method : paymentMethodFilter;
+
       const params = new URLSearchParams();
-      if (search.trim()) params.append('search', search.trim());
-      if (statusFilter !== 'all') params.append('status', statusFilter);
-      if (paymentFilter !== 'all') params.append('payment_status', paymentFilter);
-      if (paymentMethodFilter !== 'all') params.append('payment_method', paymentMethodFilter);
+      if (activeSearch.trim()) params.append('search', activeSearch.trim());
+      if (activeStatus !== 'all') params.append('status', activeStatus);
+      if (activePayment !== 'all') params.append('payment_status', activePayment);
+      if (activeMethod !== 'all') params.append('payment_method', activeMethod);
+      params.append('limit', String(targetPageSize));
+      params.append('offset', String((targetPage - 1) * targetPageSize));
 
       const res = await fetch(`${API_BASE_URL}/api/admin/orders?${params.toString()}`, {
         headers: getAuthHeaders()
       });
       const data = await res.json();
+      if (seq !== ordersFetchSeqRef.current) return;
+
       if (data.success) {
         setOrders(data.data);
-        setTotalCount(data.total || data.data.length);
+        setTotalCount(data.total || 0);
+        if (data.summary) {
+          setSummary(data.summary);
+        }
 
         // If there was an active selected order, refresh it
         if (selectedOrder) {
@@ -236,19 +264,26 @@ export default function AdminOrders() {
         }
       }
     } catch (err) {
+      if (seq !== ordersFetchSeqRef.current) return;
       console.error('Failed to load admin orders:', err);
     } finally {
-      setLoading(false);
+      if (seq === ordersFetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchOrders();
-  }, [statusFilter, paymentFilter, paymentMethodFilter]);
+    fetchOrders(page, pageSize);
+  }, [statusFilter, paymentFilter, paymentMethodFilter, page, pageSize]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchOrders();
+    if (page !== 1) {
+      setPage(1);
+    } else {
+      fetchOrders(1, pageSize);
+    }
   };
 
   const openOrderModal = (order: any) => {
@@ -260,6 +295,7 @@ export default function AdminOrders() {
     setEditTrackingNumber(order.tracking_number || '');
     setEditDeliveryNotes(order.delivery_notes || '');
     setShowCancelConfirm(false);
+    setModalTab('overview');
     setUpdateMsg(null);
   };
 
@@ -339,13 +375,13 @@ export default function AdminOrders() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-stone-800">
         <div>
           <h1 className="font-heading text-2xl font-light text-stone-100 flex items-center gap-3">
-            <span>Orders Management</span>
+            <span>Orders</span>
             <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-stone-800 text-[#F3C082] border border-stone-700">
               {totalCount} Total
             </span>
           </h1>
           <p className="text-xs text-stone-300 mt-1">
-            Track customer deliveries, verify bank transfer slips, and update dispatch milestones.
+            Manage customer orders, payments, fulfilment and deliveries.
           </p>
         </div>
 
@@ -370,6 +406,29 @@ export default function AdminOrders() {
         </form>
       </div>
 
+      {/* Global Order KPI Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {[
+          { label: 'Total Orders (All)', value: summary.total_orders, accent: 'text-[#F3C082]' },
+          { label: 'Pending', value: summary.pending_orders, accent: 'text-amber-300' },
+          { label: 'Processing', value: summary.processing_orders, accent: 'text-sky-300' },
+          { label: 'Shipped', value: summary.shipped_orders, accent: 'text-indigo-300' },
+          { label: 'Delivered', value: summary.delivered_orders, accent: 'text-emerald-300' }
+        ].map((kpi) => (
+          <div
+            key={kpi.label}
+            className="bg-[#141820] border border-stone-800/80 rounded-xl p-3.5"
+          >
+            <span className="block text-[10px] font-mono uppercase tracking-wider text-stone-400">
+              {kpi.label}
+            </span>
+            <span className={`mt-1 block text-xl font-heading font-semibold ${kpi.accent}`}>
+              {kpi.value}
+            </span>
+          </div>
+        ))}
+      </div>
+
       {/* Filter Tabs & Secondary Filters */}
       <div className="flex flex-col gap-4">
         {/* Status Pills */}
@@ -377,7 +436,10 @@ export default function AdminOrders() {
           {statusTabs.map((tab) => (
             <button
               key={tab.value}
-              onClick={() => setStatusFilter(tab.value)}
+              onClick={() => {
+                setStatusFilter(tab.value);
+                setPage(1);
+              }}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-mono uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
                 statusFilter === tab.value
                   ? 'bg-[#B48346] text-white font-medium shadow-sm'
@@ -397,7 +459,10 @@ export default function AdminOrders() {
 
           <select
             value={paymentFilter}
-            onChange={(e) => setPaymentFilter(e.target.value)}
+            onChange={(e) => {
+              setPaymentFilter(e.target.value);
+              setPage(1);
+            }}
             className="bg-[#141820] border border-stone-800 rounded-lg px-3 py-1.5 text-stone-300 focus:outline-none focus:border-[#B48346]"
           >
             <option value="all">Payment Status (All)</option>
@@ -409,7 +474,10 @@ export default function AdminOrders() {
 
           <select
             value={paymentMethodFilter}
-            onChange={(e) => setPaymentMethodFilter(e.target.value)}
+            onChange={(e) => {
+              setPaymentMethodFilter(e.target.value);
+              setPage(1);
+            }}
             className="bg-[#141820] border border-stone-800 rounded-lg px-3 py-1.5 text-stone-300 focus:outline-none focus:border-[#B48346]"
           >
             <option value="all">Payment Method (All)</option>
@@ -420,10 +488,24 @@ export default function AdminOrders() {
           {(statusFilter !== 'all' || paymentFilter !== 'all' || paymentMethodFilter !== 'all' || search) && (
             <button
               onClick={() => {
+                const effectWillRun =
+                  statusFilter !== 'all' ||
+                  paymentFilter !== 'all' ||
+                  paymentMethodFilter !== 'all' ||
+                  page !== 1;
                 setStatusFilter('all');
                 setPaymentFilter('all');
                 setPaymentMethodFilter('all');
                 setSearch('');
+                setPage(1);
+                if (!effectWillRun) {
+                  fetchOrders(1, pageSize, {
+                    search: '',
+                    status: 'all',
+                    payment_status: 'all',
+                    payment_method: 'all'
+                  });
+                }
               }}
               className="text-stone-300 hover:text-stone-200 underline text-xs"
             >
@@ -546,6 +628,59 @@ export default function AdminOrders() {
         </div>
       </div>
 
+      {/* Pagination Bar */}
+      {(() => {
+        const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+        const startItem = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+        const endItem = Math.min(totalCount, page * pageSize);
+        return (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#141820] border border-stone-800/80 rounded-xl px-4 py-3 text-xs font-mono text-stone-300">
+            <div>
+              Showing <span className="text-white font-semibold">{startItem}–{endItem}</span> of{' '}
+              <span className="text-white font-semibold">{totalCount}</span> matching orders
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                <span className="text-stone-400">Rows:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  className="bg-[#0E1015] border border-stone-700 rounded-lg px-2 py-1 text-stone-200 focus:outline-none focus:border-[#B48346]"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+              <span className="text-stone-400">
+                Page <span className="text-white">{page}</span> of <span className="text-white">{totalPages}</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={loading || page <= 1}
+                  className="px-3 py-1.5 rounded-lg bg-[#0E1015] border border-stone-700 text-stone-200 hover:border-[#B48346] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={loading || page >= totalPages}
+                  className="px-3 py-1.5 rounded-lg bg-[#0E1015] border border-stone-700 text-stone-200 hover:border-[#B48346] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Order Detail & Status Update Modal */}
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
@@ -573,8 +708,43 @@ export default function AdminOrders() {
               </button>
             </div>
 
-            {/* Modal Body */}
+      {/* Modal Body */}
             <div className="p-6 space-y-6 flex-1">
+              {/* Modal Section Tabs */}
+              <div className="flex flex-wrap gap-1.5 border-b border-stone-800 pb-3">
+                {[
+                  { key: 'overview', label: 'Overview' },
+                  { key: 'items', label: `Items (${selectedOrder.items?.length || 0})` },
+                  { key: 'payment', label: 'Payment' },
+                  { key: 'fulfilment', label: 'Fulfilment' },
+                  { key: 'history', label: 'History' }
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setModalTab(tab.key as any)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                      modalTab === tab.key
+                        ? 'bg-[#B48346] text-white'
+                        : 'bg-[#0E1015] text-stone-300 hover:text-white border border-stone-800'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {modalTab === 'history' && (
+                <div className="bg-[#0E1015] border border-stone-800/80 rounded-xl p-5 text-xs text-stone-300 space-y-2">
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#B48346] font-semibold">
+                    Order Status &amp; Payment History
+                  </h3>
+                  <p className="text-stone-400">
+                    Order status and payment audit history will be connected in Stage 5.8C3.
+                  </p>
+                </div>
+              )}
+
               {/* Feedback Alert */}
               {updateMsg && (
                 <div className={`p-4 rounded-xl text-xs flex items-center gap-2 ${
@@ -588,6 +758,7 @@ export default function AdminOrders() {
               )}
 
               {/* Status Update Form Card */}
+              {modalTab === 'fulfilment' && (
               <div className="bg-[#0E1015] border border-stone-800/80 rounded-xl p-5">
                 <h3 className="text-xs font-mono uppercase tracking-wider text-[#B48346] mb-4 font-semibold">
                   Update Order Pipeline &amp; Verification
@@ -802,8 +973,10 @@ export default function AdminOrders() {
                   )}
                 </button>
               </div>
+              )}
 
               {/* Customer Information & Delivery Address */}
+              {modalTab === 'overview' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="bg-[#0E1015]/60 border border-stone-800 rounded-xl p-4 space-y-2">
                   <h4 className="text-xs font-mono uppercase text-stone-300">Customer Identity</h4>
@@ -827,8 +1000,21 @@ export default function AdminOrders() {
                   </p>
                 </div>
               </div>
+              )}
 
-              {/* Bank Transfer Details & Payment Proofs (if applicable) */}
+              {/* Payment Method, Status & Proofs */}
+              {modalTab === 'payment' && (
+                <div className="space-y-4">
+                  <div className="p-4 bg-[#0E1015] border border-stone-800 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div>
+                      <span className="block text-[10px] font-mono uppercase text-stone-400">Payment Method</span>
+                      <span className="text-stone-100 font-semibold uppercase">{selectedOrder.payment_method}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-mono uppercase text-stone-400">Payment Status</span>
+                      <span className="text-[#F3C082] font-mono uppercase">{selectedOrder.payment_status}</span>
+                    </div>
+                  </div>
               {selectedOrder.payment_method === 'bank_transfer' && (
                 <div className="p-4 bg-purple-950/20 border border-purple-500/30 rounded-xl space-y-3">
                   <div className="space-y-1">
@@ -1031,8 +1217,11 @@ export default function AdminOrders() {
                   </div>
                 </div>
               )}
+                </div>
+              )}
 
               {/* Items Purchased */}
+              {modalTab === 'items' && (
               <div>
                 <h4 className="text-xs font-mono uppercase tracking-wider text-stone-300 mb-3">
                   Purchased Items ({selectedOrder.items?.length || 0})
@@ -1069,8 +1258,10 @@ export default function AdminOrders() {
                   ))}
                 </div>
               </div>
+              )}
 
               {/* Financial Calculation */}
+              {modalTab === 'overview' && (
               <div className="p-4 bg-[#0E1015] border border-stone-800 rounded-xl space-y-2 text-xs font-mono">
                 <div className="flex justify-between text-stone-300">
                   <span>Subtotal</span>
@@ -1091,6 +1282,7 @@ export default function AdminOrders() {
                   <span>{formatLKR(Number(selectedOrder.total_amount))}</span>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Modal Footer */}

@@ -128,9 +128,28 @@ const getAdminOrders = async (req, res) => {
                 items
             };
         }));
+        const [summaryRows] = await db_1.pool.query(`
+      SELECT
+        COUNT(*) AS total_orders,
+        COALESCE(SUM(CASE WHEN order_status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_orders,
+        COALESCE(SUM(CASE WHEN order_status = 'processing' THEN 1 ELSE 0 END), 0) AS processing_orders,
+        COALESCE(SUM(CASE WHEN order_status = 'shipped' THEN 1 ELSE 0 END), 0) AS shipped_orders,
+        COALESCE(SUM(CASE WHEN order_status = 'delivered' THEN 1 ELSE 0 END), 0) AS delivered_orders
+      FROM orders
+    `);
+        const summaryRow = summaryRows[0] || {};
         return res.json({
             success: true,
             total,
+            limit: parsedLimit,
+            offset: parsedOffset,
+            summary: {
+                total_orders: Number(summaryRow.total_orders || 0),
+                pending_orders: Number(summaryRow.pending_orders || 0),
+                processing_orders: Number(summaryRow.processing_orders || 0),
+                shipped_orders: Number(summaryRow.shipped_orders || 0),
+                delivered_orders: Number(summaryRow.delivered_orders || 0)
+            },
             data: enrichedOrders
         });
     }
