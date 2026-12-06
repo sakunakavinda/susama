@@ -245,10 +245,11 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => fetchStats(false)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#B48346] hover:bg-[#9E7037] text-white text-xs font-medium rounded-xl tracking-wide transition-colors cursor-pointer"
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#B48346] hover:bg-[#9E7037] text-white text-xs font-medium rounded-xl tracking-wide transition-colors disabled:opacity-60 cursor-pointer"
             >
-              <HiOutlineArrowPath className="w-4 h-4" />
-              <span>Retry</span>
+              <HiOutlineArrowPath className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <span>{loading ? 'Retrying...' : 'Retry'}</span>
             </button>
             <Link
               to="/admin/orders"
