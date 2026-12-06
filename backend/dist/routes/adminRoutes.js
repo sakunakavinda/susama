@@ -4,11 +4,13 @@ const express_1 = require("express");
 const authMiddleware_1 = require("../middleware/authMiddleware");
 const adminController_1 = require("../controllers/adminController");
 const paymentProofController_1 = require("../controllers/paymentProofController");
+const analyticsController_1 = require("../controllers/analyticsController");
 const router = (0, express_1.Router)();
 // Protect all admin management routes with verifyAdminToken
 router.use(authMiddleware_1.verifyAdminToken);
 // 1. Dashboard Analytics & Statistics
 router.get('/stats', adminController_1.getDashboardStats);
+router.get('/analytics', analyticsController_1.getAdminAnalytics);
 // 2. Orders Management
 router.get('/orders', adminController_1.getAdminOrders);
 router.get('/orders/:id', adminController_1.getAdminOrderById);

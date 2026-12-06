@@ -18,6 +18,7 @@ import {
   approvePaymentProof,
   rejectPaymentProof
 } from '../controllers/paymentProofController';
+import { getAdminAnalytics } from '../controllers/analyticsController';
 
 const router = Router();
 
@@ -26,6 +27,7 @@ router.use(verifyAdminToken);
 
 // 1. Dashboard Analytics & Statistics
 router.get('/stats', getDashboardStats);
+router.get('/analytics', getAdminAnalytics);
 
 // 2. Orders Management
 router.get('/orders', getAdminOrders);
