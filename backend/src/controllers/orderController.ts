@@ -292,7 +292,10 @@ export const getOrderByNumber = async (req: Request, res: Response) => {
     const { orderNumber } = req.params;
 
     const [orders]: any = await pool.query(
-      `SELECT o.*, c.name as customer_name, c.email as customer_email, c.phone as customer_phone,
+      `SELECT o.id, o.order_number, o.order_status, o.payment_status, o.payment_method,
+              o.bank_transfer_ref, o.subtotal, o.shipping_fee, o.total_amount, o.created_at,
+              o.courier_name, o.tracking_number, o.shipped_at, o.delivered_at, o.delivery_notes,
+              c.name as customer_name, c.email as customer_email, c.phone as customer_phone,
               c.address_line1, c.address_line2, c.city, c.district, c.postal_code
        FROM orders o
        JOIN customers c ON o.customer_id = c.id
@@ -341,7 +344,8 @@ export const getMyOrders = async (req: AuthenticatedRequest, res: Response) => {
     }
 
     const [orders]: any = await pool.query(
-      `SELECT id, order_number, subtotal, shipping_fee, total_amount, order_status, payment_status, payment_method, created_at
+      `SELECT id, order_number, subtotal, shipping_fee, total_amount, order_status, payment_status, payment_method,
+              courier_name, tracking_number, shipped_at, delivered_at, delivery_notes, created_at
        FROM orders 
        WHERE customer_id = ?
        ORDER BY created_at DESC`,

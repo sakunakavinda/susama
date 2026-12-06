@@ -228,13 +228,65 @@ export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response
   const connection = await pool.getConnection();
   try {
     const { id } = req.params;
-    const { order_status, payment_status, admin_notes } = req.body;
+    const {
+      order_status,
+      payment_status,
+      admin_notes,
+      courier_name,
+      tracking_number,
+      delivery_notes
+    } = req.body;
     const adminId = req.admin?.id || null;
+
+    const normalizeOptionalString = (
+      value: unknown,
+      fieldName: string,
+      maxLength: number
+    ): { provided: boolean; value: string | null; error?: string } => {
+      if (value === undefined) {
+        return { provided: false, value: null };
+      }
+      if (value === null) {
+        return { provided: true, value: null };
+      }
+      if (typeof value !== 'string') {
+        return { provided: true, value: null, error: `${fieldName} must be a string.` };
+      }
+      const trimmed = value.trim();
+      if (trimmed.length === 0) {
+        return { provided: true, value: null };
+      }
+      if (trimmed.length > maxLength) {
+        return {
+          provided: true,
+          value: null,
+          error: `${fieldName} must be at most ${maxLength} characters.`
+        };
+      }
+      return { provided: true, value: trimmed };
+    };
+
+    const courierParsed = normalizeOptionalString(courier_name, 'courier_name', 100);
+    if (courierParsed.error) {
+      return res.status(400).json({ success: false, message: courierParsed.error });
+    }
+    const trackingParsed = normalizeOptionalString(tracking_number, 'tracking_number', 100);
+    if (trackingParsed.error) {
+      return res.status(400).json({ success: false, message: trackingParsed.error });
+    }
+    const deliveryNotesParsed = normalizeOptionalString(delivery_notes, 'delivery_notes', 500);
+    if (deliveryNotesParsed.error) {
+      return res.status(400).json({ success: false, message: deliveryNotesParsed.error });
+    }
+
+    const hasShipmentFieldUpdate =
+      courierParsed.provided || trackingParsed.provided || deliveryNotesParsed.provided;
 
     await connection.beginTransaction();
 
     const [existing]: any = await connection.query(
-      `SELECT id, order_status, payment_status, payment_method, stock_deducted
+      `SELECT id, order_status, payment_status, payment_method, stock_deducted,
+              courier_name, tracking_number, shipped_at, delivered_at, delivery_notes
        FROM orders
        WHERE id = ? OR order_number = ?
        LIMIT 1
@@ -251,6 +303,17 @@ export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response
     const orderId = order.id;
     const prevOrderStatus = order.order_status;
     const prevPaymentStatus = order.payment_status;
+
+    const SHIPMENT_EDITABLE_STATUSES = ['confirmed', 'processing', 'shipped'];
+    if (hasShipmentFieldUpdate) {
+      if (!SHIPMENT_EDITABLE_STATUSES.includes(prevOrderStatus) || order_status === 'cancelled') {
+        await connection.rollback();
+        return res.status(409).json({
+          success: false,
+          message: `Cannot update shipment details when order status is '${prevOrderStatus}'${order_status === 'cancelled' ? " or transitioning to 'cancelled'" : ''}.`
+        });
+      }
+    }
 
     // Transactional order confirmation & inventory deduction
     if (order_status === 'confirmed') {
@@ -462,14 +525,36 @@ export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response
       }
     }
 
+    const nextCourierName = courierParsed.provided ? courierParsed.value : order.courier_name;
+    const nextTrackingNumber = trackingParsed.provided ? trackingParsed.value : order.tracking_number;
+    const nextDeliveryNotes = deliveryNotesParsed.provided ? deliveryNotesParsed.value : order.delivery_notes;
+
+    const shouldSetShippedAt = order_status === 'shipped' && prevOrderStatus !== 'shipped' && !order.shipped_at ? 1 : 0;
+    const shouldSetDeliveredAt = order_status === 'delivered' && prevOrderStatus !== 'delivered' && !order.delivered_at ? 1 : 0;
+
     await connection.query(
       `UPDATE orders SET 
         order_status = COALESCE(?, order_status),
         payment_status = COALESCE(?, payment_status),
         admin_notes = COALESCE(?, admin_notes),
+        courier_name = ?,
+        tracking_number = ?,
+        delivery_notes = ?,
+        shipped_at = CASE WHEN ? = 1 AND shipped_at IS NULL THEN NOW() ELSE shipped_at END,
+        delivered_at = CASE WHEN ? = 1 AND delivered_at IS NULL THEN NOW() ELSE delivered_at END,
         updated_at = NOW()
        WHERE id = ?`,
-      [order_status || null, payment_status || null, admin_notes || null, orderId]
+      [
+        order_status || null,
+        payment_status || null,
+        admin_notes || null,
+        nextCourierName,
+        nextTrackingNumber,
+        nextDeliveryNotes,
+        shouldSetShippedAt,
+        shouldSetDeliveredAt,
+        orderId
+      ]
     );
 
     if (order_status || payment_status) {
@@ -491,6 +576,15 @@ export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response
       );
     }
 
+    const [updatedRows]: any = await connection.query(
+      `SELECT order_status, payment_status, admin_notes, courier_name, tracking_number, shipped_at, delivered_at, delivery_notes
+       FROM orders
+       WHERE id = ?
+       LIMIT 1`,
+      [orderId]
+    );
+    const updatedOrder = updatedRows[0];
+
     await connection.commit();
 
     return res.json({
@@ -498,9 +592,14 @@ export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response
       message: 'Order updated successfully!',
       data: {
         order_id: orderId,
-        order_status: order_status || prevOrderStatus,
-        payment_status: payment_status || prevPaymentStatus,
-        admin_notes
+        order_status: updatedOrder.order_status,
+        payment_status: updatedOrder.payment_status,
+        admin_notes: updatedOrder.admin_notes,
+        courier_name: updatedOrder.courier_name,
+        tracking_number: updatedOrder.tracking_number,
+        shipped_at: updatedOrder.shipped_at,
+        delivered_at: updatedOrder.delivered_at,
+        delivery_notes: updatedOrder.delivery_notes
       }
     });
   } catch (error: any) {
