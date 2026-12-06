@@ -306,9 +306,9 @@ export default function AdminLayout() {
               <HiOutlineBars3 className="w-6 h-6" />
             </button>
 
-            <div className="flex items-center gap-2 text-xs font-mono text-stone-300">
-              <HiOutlineShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>SUSÁMÁ CEYLON SECURE CONSOLE</span>
+            <div className="flex items-center gap-2 text-[11px] sm:text-xs font-mono text-stone-300 min-w-0">
+              <HiOutlineShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+              <span className="truncate">SUSÁMÁ CEYLON SECURE CONSOLE</span>
             </div>
           </div>
 
@@ -325,7 +325,11 @@ export default function AdminLayout() {
         </header>
 
         {/* View Container — Warm Ivory applied strictly on Dashboard route */}
-        <div className={`flex-1 ${isDashboardRoute ? 'bg-[#FAF9F6] text-stone-900' : 'bg-[#0E1015] text-stone-100'}`}>
+        <div
+          className={`flex-1 min-w-0 ${
+            isDashboardRoute ? 'bg-[#FAF9F6] text-stone-900' : 'bg-[#0E1015] text-stone-100'
+          }`}
+        >
           <main className="p-4 sm:p-8 max-w-7xl w-full mx-auto">
             <Outlet />
           </main>

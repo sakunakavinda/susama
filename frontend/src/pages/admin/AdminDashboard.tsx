@@ -324,10 +324,11 @@ export default function AdminDashboard() {
           </div>
           <button
             type="button"
-            onClick={() => fetchStats(false)}
-            className="self-start sm:self-auto px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium rounded-xl transition-colors cursor-pointer"
+            onClick={() => fetchStats(true)}
+            disabled={refreshing}
+            className="self-start sm:self-auto px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium rounded-xl transition-colors disabled:opacity-60 cursor-pointer"
           >
-            Retry
+            {refreshing ? 'Retrying...' : 'Retry'}
           </button>
         </div>
       )}
@@ -342,7 +343,7 @@ export default function AdminDashboard() {
               <HiOutlineCurrencyDollar className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-heading font-semibold text-stone-900 tracking-tight">
+          <div className="text-2xl xl:text-3xl font-heading font-semibold text-stone-900 tracking-tight tabular-nums">
             {formatLKR(stats?.total_revenue)}
           </div>
           <p className="text-xs text-stone-500 mt-2">Paid, non-cancelled orders</p>
@@ -356,7 +357,7 @@ export default function AdminDashboard() {
               <HiOutlineShoppingBag className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-heading font-semibold text-stone-900 tracking-tight">
+          <div className="text-2xl xl:text-3xl font-heading font-semibold text-stone-900 tracking-tight tabular-nums">
             {safeNumber(stats?.total_orders).toLocaleString('en-LK')}
           </div>
           <p className="text-xs text-stone-500 mt-2">All recorded customer orders</p>
@@ -370,7 +371,7 @@ export default function AdminDashboard() {
               <HiOutlineClock className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-heading font-semibold text-stone-900 tracking-tight">
+          <div className="text-2xl xl:text-3xl font-heading font-semibold text-stone-900 tracking-tight tabular-nums">
             {safeNumber(stats?.pending_orders).toLocaleString('en-LK')}
           </div>
           <p className="text-xs text-stone-500 mt-2">Awaiting confirmation or verification</p>
@@ -384,7 +385,7 @@ export default function AdminDashboard() {
               <HiOutlineCube className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-heading font-semibold text-stone-900 tracking-tight">
+          <div className="text-2xl xl:text-3xl font-heading font-semibold text-stone-900 tracking-tight tabular-nums">
             {safeNumber(stats?.total_products).toLocaleString('en-LK')}
           </div>
           <p className="text-xs text-stone-500 mt-2">Published items in catalog</p>
@@ -402,7 +403,7 @@ export default function AdminDashboard() {
               : 'border-stone-200/90 hover:border-[#B48346]/60'
           }`}
         >
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 min-w-0">
             <div
               className={`p-3 rounded-xl flex-shrink-0 ${
                 safeNumber(stats?.pending_bank_transfers) > 0
@@ -412,7 +413,7 @@ export default function AdminDashboard() {
             >
               <HiOutlineBuildingLibrary className="w-6 h-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-stone-900">Pending Bank Transfers</h2>
                 {safeNumber(stats?.pending_bank_transfers) > 0 && (
@@ -446,7 +447,7 @@ export default function AdminDashboard() {
               : 'border-stone-200/90 hover:border-[#B48346]/60'
           }`}
         >
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 min-w-0">
             <div
               className={`p-3 rounded-xl flex-shrink-0 ${
                 safeNumber(stats?.low_stock_count) > 0
@@ -456,7 +457,7 @@ export default function AdminDashboard() {
             >
               <HiOutlineExclamationTriangle className="w-6 h-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-stone-900">Low Stock Items</h2>
                 {safeNumber(stats?.low_stock_count) > 0 && (
