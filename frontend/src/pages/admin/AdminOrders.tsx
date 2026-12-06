@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminStore } from '../../store/useAdminStore';
+import { API_BASE_URL } from '../../config/api';
 import {
   HiOutlineMagnifyingGlass,
   HiOutlineFunnel,
@@ -28,6 +29,169 @@ export default function AdminOrders() {
 
   // Modal / Detail drawer
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+
+  // Payment Proofs Review State
+  const [proofs, setProofs] = useState<any[]>([]);
+  const [proofsLoading, setProofsLoading] = useState(false);
+  const [proofsError, setProofsError] = useState<string | null>(null);
+  const [proofActionLoading, setProofActionLoading] = useState(false);
+  const [proofFeedback, setProofFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [rejectingProofId, setRejectingProofId] = useState<string | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewMime, setPreviewMime] = useState<string>('');
+  const [previewFilename, setPreviewFilename] = useState<string>('');
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+
+  const closePreview = useCallback(() => {
+    if (previewAbortRef.current) {
+      previewAbortRef.current.abort();
+      previewAbortRef.current = null;
+    }
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreviewUrl(null);
+    setPreviewMime('');
+    setPreviewFilename('');
+    setPreviewError(null);
+    setPreviewLoading(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      closePreview();
+    };
+  }, [closePreview]);
+
+  const fetchOrderProofs = useCallback(async (orderId: string) => {
+    setProofsLoading(true);
+    setProofsError(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/orders/${encodeURIComponent(orderId)}/payment-proofs`, {
+        headers: getAuthHeaders()
+      });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.data)) {
+        setProofs(data.data);
+      } else {
+        setProofsError(data.message || 'Failed to load payment proofs.');
+      }
+    } catch {
+      setProofsError('Network error while loading payment proofs.');
+    } finally {
+      setProofsLoading(false);
+    }
+  }, [getAuthHeaders]);
+
+  useEffect(() => {
+    closePreview();
+    setProofs([]);
+    setProofsError(null);
+    setProofFeedback(null);
+    setRejectingProofId(null);
+    setRejectionReason('');
+    if (selectedOrder && selectedOrder.payment_method === 'bank_transfer') {
+      fetchOrderProofs(selectedOrder.id);
+    }
+  }, [selectedOrder?.id, selectedOrder?.payment_method, fetchOrderProofs, closePreview]);
+
+  const handleViewProof = async (proof: any) => {
+    closePreview();
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+    setPreviewLoading(true);
+    setPreviewError(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/payment-proofs/${encodeURIComponent(proof.id)}/file`, {
+        headers: getAuthHeaders(),
+        signal: controller.signal
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        if (!controller.signal.aborted) {
+          setPreviewError(errData.message || 'Failed to load proof file.');
+        }
+        return;
+      }
+      const blob = await res.blob();
+      if (controller.signal.aborted) return;
+      const objUrl = URL.createObjectURL(blob);
+      previewUrlRef.current = objUrl;
+      setPreviewUrl(objUrl);
+      setPreviewMime(proof.mime_type || blob.type || '');
+      setPreviewFilename(proof.original_filename || 'payment-proof');
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+      setPreviewError('Network error while retrieving proof file.');
+    } finally {
+      if (previewAbortRef.current === controller) {
+        previewAbortRef.current = null;
+        setPreviewLoading(false);
+      }
+    }
+  };
+
+  const handleApproveProof = async (proofId: string) => {
+    if (proofActionLoading || !selectedOrder) return;
+    setProofActionLoading(true);
+    setProofFeedback(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/payment-proofs/${encodeURIComponent(proofId)}/approve`, {
+        method: 'PUT',
+        headers: getAuthHeaders()
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setProofFeedback({ type: 'success', text: data.message || 'Payment proof approved.' });
+        setSelectedOrder((prev: any) => (prev ? { ...prev, payment_status: 'paid' } : prev));
+        await fetchOrderProofs(selectedOrder.id);
+        fetchOrders();
+      } else {
+        setProofFeedback({ type: 'error', text: data.message || 'Failed to approve payment proof.' });
+      }
+    } catch {
+      setProofFeedback({ type: 'error', text: 'Network error while approving payment proof.' });
+    } finally {
+      setProofActionLoading(false);
+    }
+  };
+
+  const handleRejectProof = async (proofId: string) => {
+    if (proofActionLoading || !selectedOrder) return;
+    const trimmed = rejectionReason.trim();
+    if (!trimmed || trimmed.length > 500) return;
+    setProofActionLoading(true);
+    setProofFeedback(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/payment-proofs/${encodeURIComponent(proofId)}/reject`, {
+        method: 'PUT',
+        headers: {
+          ...getAuthHeaders(),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ rejection_reason: trimmed })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setProofFeedback({ type: 'success', text: data.message || 'Payment proof rejected.' });
+        setRejectingProofId(null);
+        setRejectionReason('');
+        await fetchOrderProofs(selectedOrder.id);
+        fetchOrders();
+      } else {
+        setProofFeedback({ type: 'error', text: data.message || 'Failed to reject payment proof.' });
+      }
+    } catch {
+      setProofFeedback({ type: 'error', text: 'Network error while rejecting payment proof.' });
+    } finally {
+      setProofActionLoading(false);
+    }
+  };
   const [updating, setUpdating] = useState(false);
   const [updateMsg, setUpdateMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -45,7 +209,7 @@ export default function AdminOrders() {
       if (paymentFilter !== 'all') params.append('payment_status', paymentFilter);
       if (paymentMethodFilter !== 'all') params.append('payment_method', paymentMethodFilter);
 
-      const res = await fetch(`http://localhost:5001/api/admin/orders?${params.toString()}`, {
+      const res = await fetch(`${API_BASE_URL}/api/admin/orders?${params.toString()}`, {
         headers: getAuthHeaders()
       });
       const data = await res.json();
@@ -89,7 +253,7 @@ export default function AdminOrders() {
     setUpdateMsg(null);
 
     try {
-      const res = await fetch(`http://localhost:5001/api/admin/orders/${selectedOrder.id}/status`, {
+      const res = await fetch(`${API_BASE_URL}/api/admin/orders/${selectedOrder.id}/status`, {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -421,9 +585,19 @@ export default function AdminOrders() {
                     >
                       <option value="unpaid">Unpaid (COD)</option>
                       <option value="pending_verification">Pending Bank Slip Verification</option>
-                      <option value="paid">Paid &amp; Cleared</option>
+                      <option
+                        value="paid"
+                        disabled={selectedOrder.payment_method === 'bank_transfer' && selectedOrder.payment_status !== 'paid'}
+                      >
+                        Paid &amp; Cleared
+                      </option>
                       <option value="refunded">Refunded</option>
                     </select>
+                    {selectedOrder.payment_method === 'bank_transfer' && selectedOrder.payment_status !== 'paid' && (
+                      <p className="mt-1.5 text-[11px] text-amber-300/90">
+                        Bank-transfer payment is marked paid only after approving a submitted payment proof.
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -482,21 +656,207 @@ export default function AdminOrders() {
                 </div>
               </div>
 
-              {/* Bank Transfer Details (if applicable) */}
+              {/* Bank Transfer Details & Payment Proofs (if applicable) */}
               {selectedOrder.payment_method === 'bank_transfer' && (
-                <div className="p-4 bg-purple-950/20 border border-purple-500/30 rounded-xl space-y-1">
-                  <p className="text-xs font-mono uppercase text-purple-300 font-semibold flex items-center gap-2">
-                    <HiOutlineBanknotes className="w-4 h-4" /> Bank Transfer Reference
-                  </p>
-                  <p className="text-sm font-mono text-purple-200">
-                    Slip Reference / Transaction ID: <span className="font-bold underline">{selectedOrder.bank_transfer_ref || 'None provided by customer'}</span>
-                  </p>
-                  <p className="text-sm font-mono text-purple-200">
-                    Transaction Time: <span className="font-bold">{selectedOrder.bank_transfer_time || 'Not provided'}</span>
-                  </p>
-                  <p className="text-[11px] text-stone-300">
-                    Corporate Account: Commercial Bank (Torrington) - SUSÁMÁ (PVT) LTD
-                  </p>
+                <div className="p-4 bg-purple-950/20 border border-purple-500/30 rounded-xl space-y-3">
+                  <div className="space-y-1">
+                    <p className="text-xs font-mono uppercase text-purple-300 font-semibold flex items-center gap-2">
+                      <HiOutlineBanknotes className="w-4 h-4" /> Bank Transfer Reference
+                    </p>
+                    <p className="text-sm font-mono text-purple-200">
+                      Slip Reference / Transaction ID: <span className="font-bold underline">{selectedOrder.bank_transfer_ref || 'None provided by customer'}</span>
+                    </p>
+                    <p className="text-sm font-mono text-purple-200">
+                      Transaction Time: <span className="font-bold">{selectedOrder.bank_transfer_time || 'Not provided'}</span>
+                    </p>
+                    <p className="text-[11px] text-stone-300">
+                      Corporate Account: Commercial Bank (Torrington) - SUSÁMÁ (PVT) LTD
+                    </p>
+                  </div>
+
+                  {/* Submitted Payment Proofs */}
+                  <div className="pt-3 border-t border-purple-500/20 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-mono uppercase text-purple-300 font-semibold">
+                        Submitted Payment Proofs
+                      </p>
+                      {proofsLoading && (
+                        <span className="text-[11px] text-stone-400">Loading proofs...</span>
+                      )}
+                    </div>
+
+                    {proofFeedback && (
+                      <div
+                        className={`p-2.5 rounded-lg text-xs border ${
+                          proofFeedback.type === 'success'
+                            ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                            : 'bg-rose-950/40 border-rose-500/40 text-rose-300'
+                        }`}
+                      >
+                        {proofFeedback.text}
+                      </div>
+                    )}
+
+                    {proofsError ? (
+                      <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs">
+                        <span>{proofsError}</span>
+                        <button
+                          type="button"
+                          onClick={() => fetchOrderProofs(selectedOrder.id)}
+                          className="px-2.5 py-1 rounded bg-rose-900/60 hover:bg-rose-800 text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : !proofsLoading && proofs.length === 0 ? (
+                      <p className="text-xs text-stone-400">No payment proofs submitted yet.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {proofs.map((proof) => (
+                          <div
+                            key={proof.id}
+                            className="p-3 rounded-lg bg-stone-900/80 border border-stone-700/80 space-y-2 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-medium text-stone-100 truncate max-w-[220px]">
+                                {proof.original_filename}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono uppercase font-bold ${
+                                  proof.verification_status === 'approved'
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                    : proof.verification_status === 'rejected'
+                                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                                    : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                }`}
+                              >
+                                {proof.verification_status}
+                              </span>
+                            </div>
+
+                            <div className="text-[11px] text-stone-400 flex flex-wrap gap-x-3 gap-y-1">
+                              <span>Uploaded: {new Date(proof.uploaded_at).toLocaleString()}</span>
+                              {proof.verified_by_name && (
+                                <span>Reviewed by: {proof.verified_by_name}</span>
+                              )}
+                            </div>
+
+                            {proof.rejection_reason && (
+                              <p className="text-[11px] text-rose-300">
+                                Rejection reason: {proof.rejection_reason}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => handleViewProof(proof)}
+                                disabled={previewLoading}
+                                className="px-2.5 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-200 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {previewLoading ? 'Loading...' : 'View Proof'}
+                              </button>
+
+                              {proof.verification_status === 'pending' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApproveProof(proof.id)}
+                                    disabled={proofActionLoading}
+                                    className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRejectingProofId(proof.id);
+                                      setRejectionReason('');
+                                    }}
+                                    disabled={proofActionLoading}
+                                    className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              )}
+                            </div>
+
+                            {rejectingProofId === proof.id && proof.verification_status === 'pending' && (
+                              <div className="pt-2 border-t border-stone-700/80 space-y-2">
+                                <textarea
+                                  value={rejectionReason}
+                                  onChange={(e) => setRejectionReason(e.target.value.slice(0, 500))}
+                                  rows={2}
+                                  placeholder="Enter rejection reason (required)..."
+                                  className="w-full bg-stone-950 border border-stone-700 rounded-lg p-2 text-xs text-stone-100 focus:outline-none focus:border-rose-400"
+                                />
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[10px] text-stone-400">
+                                    {500 - rejectionReason.length} characters remaining
+                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setRejectingProofId(null);
+                                        setRejectionReason('');
+                                      }}
+                                      className="px-2.5 py-1 rounded bg-stone-800 text-stone-300 text-[11px] cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRejectProof(proof.id)}
+                                      disabled={proofActionLoading || !rejectionReason.trim()}
+                                      className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                    >
+                                      Confirm Reject
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {previewError && (
+                      <p className="text-xs text-rose-300">{previewError}</p>
+                    )}
+
+                    {previewUrl && (
+                      <div className="p-3 rounded-lg bg-stone-950 border border-stone-700 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs text-stone-200 font-medium truncate">{previewFilename}</span>
+                          <button
+                            type="button"
+                            onClick={closePreview}
+                            className="text-xs text-stone-400 hover:text-white cursor-pointer"
+                          >
+                            Close Preview
+                          </button>
+                        </div>
+                        {previewMime === 'application/pdf' ? (
+                          <a
+                            href={previewUrl}
+                            download={previewFilename}
+                            className="inline-block px-3 py-1.5 rounded bg-brand-primary text-white text-xs font-semibold"
+                          >
+                            Download PDF ({previewFilename})
+                          </a>
+                        ) : (
+                          <img
+                            src={previewUrl}
+                            alt={previewFilename}
+                            className="max-h-80 w-auto rounded border border-stone-800 object-contain"
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

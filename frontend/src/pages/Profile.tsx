@@ -11,6 +11,8 @@ import {
   HiSparkles
 } from 'react-icons/hi2';
 import { useAuthStore } from '../store/useAuthStore';
+import PaymentProofModal, { type CustomerPaymentProof } from '../components/PaymentProofModal';
+import { API_BASE_URL } from '../config/api';
 
 export default function Profile() {
   const { 
@@ -41,22 +43,61 @@ export default function Profile() {
   const [orders, setOrders] = useState<any[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [trackingOrder, setTrackingOrder] = useState<any | null>(null);
+  const [proofModalOrder, setProofModalOrder] = useState<any | null>(null);
+  const [orderProofsMap, setOrderProofsMap] = useState<Record<string, CustomerPaymentProof[]>>({});
+  const [proofsLoadingMap, setProofsLoadingMap] = useState<Record<string, boolean>>({});
+  const [proofsErrorMap, setProofsErrorMap] = useState<Record<string, string | null>>({});
+  const [proofsLoadedMap, setProofsLoadedMap] = useState<Record<string, boolean>>({});
+
+  const fetchOrderProofs = async (orderId: string) => {
+    if (!token) return;
+    setProofsLoadingMap((prev) => ({ ...prev, [orderId]: true }));
+    setProofsErrorMap((prev) => ({ ...prev, [orderId]: null }));
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/orders/${encodeURIComponent(orderId)}/payment-proofs`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.data)) {
+        setOrderProofsMap((prev) => ({ ...prev, [orderId]: data.data }));
+        setProofsLoadedMap((prev) => ({ ...prev, [orderId]: true }));
+      } else {
+        setProofsLoadedMap((prev) => ({ ...prev, [orderId]: false }));
+        setProofsErrorMap((prev) => ({ ...prev, [orderId]: data.message || 'Failed to load payment proof status.' }));
+      }
+    } catch (err) {
+      console.error('Error fetching payment proofs:', err);
+      setProofsLoadedMap((prev) => ({ ...prev, [orderId]: false }));
+      setProofsErrorMap((prev) => ({ ...prev, [orderId]: 'Network error while loading payment proof status.' }));
+    } finally {
+      setProofsLoadingMap((prev) => ({ ...prev, [orderId]: false }));
+    }
+  };
+
+  const refreshOrdersAndProofs = async () => {
+    if (!token) return;
+    setOrdersLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/orders/my-orders`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.data)) {
+        setOrders(data.data);
+        const bankOrders = data.data.filter((o: any) => o.payment_method === 'bank_transfer');
+        await Promise.all(bankOrders.map((o: any) => fetchOrderProofs(o.id)));
+      }
+    } catch (err) {
+      console.error('Error fetching customer orders:', err);
+    } finally {
+      setOrdersLoading(false);
+    }
+  };
 
   // Fetch orders when orders tab is active
   useEffect(() => {
     if (activeTab === 'orders' && token) {
-      setOrdersLoading(true);
-      fetch('http://localhost:5001/api/orders/my-orders', {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success && Array.isArray(data.data)) {
-            setOrders(data.data);
-          }
-        })
-        .catch((err) => console.error('Error fetching customer orders:', err))
-        .finally(() => setOrdersLoading(false));
+      refreshOrdersAndProofs();
     }
   }, [activeTab, token]);
 
@@ -507,7 +548,11 @@ export default function Profile() {
                     </div>
 
                     <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
-                      <span>Payment: <strong className="text-stone-800 capitalize">{ord.payment_method === 'cod' ? 'Cash on Delivery' : 'Bank Transfer'}</strong></span>
+                      <span>
+                        Payment: <strong className="text-stone-800 capitalize">{ord.payment_method === 'cod' ? 'Cash on Delivery' : 'Bank Transfer'}</strong>
+                        {' · '}
+                        <span className="capitalize font-medium text-stone-700">{(ord.payment_status || 'unpaid').replace(/_/g, ' ')}</span>
+                      </span>
                       <Link 
                         to={`/order-success/${ord.order_number}`}
                         className="text-brand-secondary hover:underline font-semibold"
@@ -515,6 +560,91 @@ export default function Profile() {
                         View Receipt →
                       </Link>
                     </div>
+
+                    {ord.payment_method === 'bank_transfer' && (() => {
+                      const isProofLoading = Boolean(proofsLoadingMap[ord.id]);
+                      const proofError = proofsErrorMap[ord.id];
+                      const isProofLoaded = Boolean(proofsLoadedMap[ord.id]);
+                      const proofs = orderProofsMap[ord.id] || [];
+                      const hasPendingProof = proofs.some((p) => p.verification_status === 'pending');
+                      const isEligible =
+                        !isProofLoading &&
+                        isProofLoaded &&
+                        !proofError &&
+                        ord.order_status !== 'cancelled' &&
+                        ord.payment_status === 'pending_verification' &&
+                        !hasPendingProof;
+
+                      return (
+                        <div className="pt-2.5 border-t border-stone-100 space-y-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-stone-700">Bank Transfer Proof</span>
+                            {isEligible && (
+                              <button
+                                type="button"
+                                onClick={() => setProofModalOrder(ord)}
+                                className="px-3 py-1 rounded-full bg-brand-primary hover:bg-brand-secondary text-white text-[11px] font-semibold tracking-wider uppercase transition-colors cursor-pointer"
+                              >
+                                {proofs.some((p) => p.verification_status === 'rejected')
+                                  ? 'Resubmit Payment Proof'
+                                  : 'Upload Payment Proof'}
+                              </button>
+                            )}
+                          </div>
+
+                          {isProofLoading ? (
+                            <p className="text-[11px] text-stone-400">Loading proof status...</p>
+                          ) : proofError ? (
+                            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px]">
+                              <span>{proofError}</span>
+                              <button
+                                type="button"
+                                onClick={() => fetchOrderProofs(ord.id)}
+                                className="px-2.5 py-1 rounded-full bg-white border border-rose-300 text-rose-700 font-semibold hover:bg-rose-100 cursor-pointer shrink-0"
+                              >
+                                Retry
+                              </button>
+                            </div>
+                          ) : proofs.length === 0 ? (
+                            <p className="text-[11px] text-stone-500">No payment proof submitted yet.</p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {proofs.map((proof) => (
+                                <div
+                                  key={proof.id}
+                                  className="p-2.5 rounded-xl bg-stone-50 border border-stone-200/70 flex flex-col gap-1"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-medium text-stone-800 truncate">
+                                      {proof.original_filename}
+                                    </span>
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                        proof.verification_status === 'approved'
+                                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                          : proof.verification_status === 'rejected'
+                                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                          : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                      }`}
+                                    >
+                                      {proof.verification_status}
+                                    </span>
+                                  </div>
+                                  <span className="text-[10px] text-stone-400">
+                                    Submitted {new Date(proof.uploaded_at).toLocaleString()}
+                                  </span>
+                                  {proof.verification_status === 'rejected' && proof.rejection_reason && (
+                                    <p className="text-[11px] text-rose-700">
+                                      Reason: {proof.rejection_reason}
+                                    </p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>
@@ -628,6 +758,16 @@ export default function Profile() {
           </div>
         );
       })()}
+
+      {proofModalOrder && token && (
+        <PaymentProofModal
+          orderId={proofModalOrder.id}
+          orderNumber={proofModalOrder.order_number}
+          token={token}
+          onClose={() => setProofModalOrder(null)}
+          onSuccess={() => refreshOrdersAndProofs()}
+        />
+      )}
     </div>
   );
 }

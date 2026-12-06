@@ -1,5 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useAuthStore } from '../store/useAuthStore';
+import PaymentProofModal, { type CustomerPaymentProof } from '../components/PaymentProofModal';
+import { API_BASE_URL } from '../config/api';
 import { 
   HiCheckCircle, 
   HiOutlineShoppingBag, 
@@ -11,24 +14,65 @@ import {
 
 export default function OrderSuccess() {
   const { orderNumber } = useParams<{ orderNumber: string }>();
+  const { token, isAuthenticated } = useAuthStore();
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [proofs, setProofs] = useState<CustomerPaymentProof[]>([]);
+  const [proofsLoading, setProofsLoading] = useState(false);
+  const [proofsLoaded, setProofsLoaded] = useState(false);
+  const [proofsError, setProofsError] = useState<string | null>(null);
+  const [showProofModal, setShowProofModal] = useState(false);
+
+  const fetchProofs = useCallback(async (ordId: string) => {
+    if (!token) return;
+    setProofsLoading(true);
+    setProofsError(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/orders/${encodeURIComponent(ordId)}/payment-proofs`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.data)) {
+        setProofs(data.data);
+        setProofsLoaded(true);
+      } else {
+        setProofsLoaded(false);
+        setProofsError(data.message || 'Failed to load payment proof status.');
+      }
+    } catch (err) {
+      console.error('Error fetching payment proofs:', err);
+      setProofsLoaded(false);
+      setProofsError('Network error while loading payment proof status.');
+    } finally {
+      setProofsLoading(false);
+    }
+  }, [token]);
 
   useEffect(() => {
-    if (orderNumber) {
-      fetch(`http://localhost:5001/api/orders/${orderNumber}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success && data.data) {
-            setOrder(data.data);
-          }
-        })
-        .catch((err) => console.error('Error fetching order receipt:', err))
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
+    if (order?.id && order?.payment_method === 'bank_transfer' && isAuthenticated && token) {
+      fetchProofs(order.id);
     }
+  }, [order?.id, order?.payment_method, isAuthenticated, token, fetchProofs]);
+
+  const fetchOrder = useCallback(() => {
+    if (!orderNumber) {
+      setLoading(false);
+      return;
+    }
+    fetch(`${API_BASE_URL}/api/orders/${orderNumber}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.data) {
+          setOrder(data.data);
+        }
+      })
+      .catch((err) => console.error('Error fetching order receipt:', err))
+      .finally(() => setLoading(false));
   }, [orderNumber]);
+
+  useEffect(() => {
+    fetchOrder();
+  }, [fetchOrder]);
 
   if (loading) {
     return (
@@ -52,14 +96,23 @@ export default function OrderSuccess() {
           </div>
 
           <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-semibold text-brand-secondary uppercase tracking-wider mb-2">
-            <HiSparkles className="w-3.5 h-3.5" /> Order Confirmed
+            <HiSparkles className="w-3.5 h-3.5" />{' '}
+            {order.order_status === 'confirmed'
+              ? 'Order Confirmed'
+              : order.order_status === 'cancelled'
+              ? 'Order Cancelled'
+              : 'Order Received'}
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-heading font-semibold text-stone-900 mb-2">
             Thank You For Your Order!
           </h1>
           <p className="text-stone-600 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
-            Your island ritual formulations are being handcrafted and prepared for express doorstep courier delivery.
+            {order.order_status === 'cancelled'
+              ? 'This order has been cancelled. Please contact our support team if you need assistance.'
+              : order.order_status === 'pending'
+              ? 'Your order has been received and is awaiting administrator confirmation.'
+              : 'Your island ritual formulations are being handcrafted and prepared for express doorstep courier delivery.'}
           </p>
 
           {/* Order Reference Number */}
@@ -110,6 +163,70 @@ export default function OrderSuccess() {
                     </>
                   )}
                 </div>
+
+                {order.payment_method === 'bank_transfer' && !isAuthenticated && (
+                  <p className="mt-2 text-xs text-stone-500">
+                    Please sign in to your account to upload or view bank transfer payment proofs.
+                  </p>
+                )}
+
+                {order.payment_method === 'bank_transfer' && isAuthenticated && token && (() => {
+                  const hasPending = proofs.some((p) => p.verification_status === 'pending');
+                  const isEligible =
+                    !proofsLoading &&
+                    proofsLoaded &&
+                    !proofsError &&
+                    order.order_status !== 'cancelled' &&
+                    order.payment_status === 'pending_verification' &&
+                    !hasPending;
+                  const latestProof = proofs[0];
+
+                  return (
+                    <div className="mt-3 pt-3 border-t border-stone-200/70 space-y-2">
+                      {proofsLoading ? (
+                        <p className="text-xs text-stone-400">Loading payment proof status...</p>
+                      ) : proofsError ? (
+                        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                          <span>{proofsError}</span>
+                          <button
+                            type="button"
+                            onClick={() => fetchProofs(order.id)}
+                            className="px-2.5 py-1 rounded-full bg-white border border-rose-300 text-rose-700 font-semibold hover:bg-rose-100 cursor-pointer shrink-0"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-stone-700">
+                              Payment Proof Status:{' '}
+                              <span className="uppercase text-brand-secondary">
+                                {latestProof ? latestProof.verification_status : 'Not submitted'}
+                              </span>
+                            </span>
+                            {isEligible && (
+                              <button
+                                type="button"
+                                onClick={() => setShowProofModal(true)}
+                                className="px-3.5 py-1.5 rounded-full bg-stone-900 hover:bg-brand-primary text-white text-[11px] font-semibold tracking-wider uppercase transition-colors cursor-pointer"
+                              >
+                                {latestProof?.verification_status === 'rejected'
+                                  ? 'Resubmit Payment Proof'
+                                  : 'Upload Payment Proof'}
+                              </button>
+                            )}
+                          </div>
+                          {latestProof?.verification_status === 'rejected' && latestProof.rejection_reason && (
+                            <p className="text-xs text-rose-700">
+                              Rejection reason: {latestProof.rejection_reason}
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -164,6 +281,19 @@ export default function OrderSuccess() {
         </div>
 
       </div>
+
+      {showProofModal && isAuthenticated && order && token && (
+        <PaymentProofModal
+          orderId={order.id}
+          orderNumber={order.order_number}
+          token={token}
+          onClose={() => setShowProofModal(false)}
+          onSuccess={() => {
+            fetchOrder();
+            fetchProofs(order.id);
+          }}
+        />
+      )}
     </div>
   );
 }

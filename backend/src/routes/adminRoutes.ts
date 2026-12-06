@@ -11,6 +11,12 @@ import {
   deleteReview,
   getAdminSubscribers
 } from '../controllers/adminController';
+import {
+  getAdminOrderProofs,
+  getAdminProofFile,
+  approvePaymentProof,
+  rejectPaymentProof
+} from '../controllers/paymentProofController';
 
 const router = Router();
 
@@ -24,6 +30,10 @@ router.get('/stats', getDashboardStats);
 router.get('/orders', getAdminOrders);
 router.get('/orders/:id', getAdminOrderById);
 router.put('/orders/:id/status', updateOrderStatus);
+router.get('/orders/:orderId/payment-proofs', getAdminOrderProofs);
+router.get('/payment-proofs/:proofId/file', getAdminProofFile);
+router.put('/payment-proofs/:proofId/approve', approvePaymentProof);
+router.put('/payment-proofs/:proofId/reject', rejectPaymentProof);
 
 // 3. Products Management (Admin Catalog)
 router.get('/products', getAdminProducts);

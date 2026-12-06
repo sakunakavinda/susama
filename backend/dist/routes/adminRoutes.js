@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const authMiddleware_1 = require("../middleware/authMiddleware");
 const adminController_1 = require("../controllers/adminController");
+const paymentProofController_1 = require("../controllers/paymentProofController");
 const router = (0, express_1.Router)();
 // Protect all admin management routes with verifyAdminToken
 router.use(authMiddleware_1.verifyAdminToken);
@@ -12,6 +13,10 @@ router.get('/stats', adminController_1.getDashboardStats);
 router.get('/orders', adminController_1.getAdminOrders);
 router.get('/orders/:id', adminController_1.getAdminOrderById);
 router.put('/orders/:id/status', adminController_1.updateOrderStatus);
+router.get('/orders/:orderId/payment-proofs', paymentProofController_1.getAdminOrderProofs);
+router.get('/payment-proofs/:proofId/file', paymentProofController_1.getAdminProofFile);
+router.put('/payment-proofs/:proofId/approve', paymentProofController_1.approvePaymentProof);
+router.put('/payment-proofs/:proofId/reject', paymentProofController_1.rejectPaymentProof);
 // 3. Products Management (Admin Catalog)
 router.get('/products', adminController_1.getAdminProducts);
 // 4. Customer Reviews Moderation
