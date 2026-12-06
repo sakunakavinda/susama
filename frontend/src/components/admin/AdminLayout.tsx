@@ -36,11 +36,6 @@ export default function AdminLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isVerifying, setIsVerifying] = useState(true);
 
-  const isDashboardRoute =
-    location.pathname === '/admin' ||
-    location.pathname === '/admin/' ||
-    location.pathname === '/admin/dashboard';
-
   // Authenticate on mount
   useEffect(() => {
     let mounted = true;
@@ -324,12 +319,8 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        {/* View Container — Warm Ivory applied strictly on Dashboard route */}
-        <div
-          className={`flex-1 min-w-0 ${
-            isDashboardRoute ? 'bg-[#FAF9F6] text-stone-900' : 'bg-[#0E1015] text-stone-100'
-          }`}
-        >
+        {/* View Container */}
+        <div className="flex-1 min-w-0 bg-[#0E1015] text-stone-100">
           <main className="p-4 sm:p-8 max-w-7xl w-full mx-auto">
             <Outlet />
           </main>
