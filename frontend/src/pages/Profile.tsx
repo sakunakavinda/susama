@@ -754,6 +754,50 @@ export default function Profile() {
                   })}
                 </div>
               )}
+
+              {(trackingOrder.courier_name ||
+                trackingOrder.tracking_number ||
+                trackingOrder.shipped_at ||
+                trackingOrder.delivered_at ||
+                trackingOrder.delivery_notes) && (
+                <div className="border-t border-stone-100 pt-4 space-y-2.5 text-xs">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-stone-700">
+                    Shipment Details
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-stone-50 rounded-2xl p-3.5 border border-stone-200/70">
+                    {trackingOrder.courier_name && (
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Courier</span>
+                        <span className="font-semibold text-stone-900">{trackingOrder.courier_name}</span>
+                      </div>
+                    )}
+                    {trackingOrder.tracking_number && (
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Tracking Number</span>
+                        <span className="font-mono font-semibold text-stone-900">{trackingOrder.tracking_number}</span>
+                      </div>
+                    )}
+                    {trackingOrder.shipped_at && (
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Shipped At</span>
+                        <span className="text-stone-800">{new Date(trackingOrder.shipped_at).toLocaleString('en-LK')}</span>
+                      </div>
+                    )}
+                    {trackingOrder.delivered_at && (
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Delivered At</span>
+                        <span className="text-stone-800">{new Date(trackingOrder.delivered_at).toLocaleString('en-LK')}</span>
+                      </div>
+                    )}
+                    {trackingOrder.delivery_notes && (
+                      <div className="sm:col-span-2">
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Delivery Notes</span>
+                        <span className="text-stone-700">{trackingOrder.delivery_notes}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         );

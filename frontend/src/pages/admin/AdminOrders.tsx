@@ -199,6 +199,9 @@ export default function AdminOrders() {
   const [editOrderStatus, setEditOrderStatus] = useState('');
   const [editPaymentStatus, setEditPaymentStatus] = useState('');
   const [editAdminNotes, setEditAdminNotes] = useState('');
+  const [editCourierName, setEditCourierName] = useState('');
+  const [editTrackingNumber, setEditTrackingNumber] = useState('');
+  const [editDeliveryNotes, setEditDeliveryNotes] = useState('');
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -220,7 +223,15 @@ export default function AdminOrders() {
         // If there was an active selected order, refresh it
         if (selectedOrder) {
           const updated = data.data.find((o: any) => o.id === selectedOrder.id);
-          if (updated) setSelectedOrder(updated);
+          if (updated) {
+            setSelectedOrder(updated);
+            setEditOrderStatus(updated.order_status);
+            setEditPaymentStatus(updated.payment_status);
+            setEditAdminNotes(updated.admin_notes || '');
+            setEditCourierName(updated.courier_name || '');
+            setEditTrackingNumber(updated.tracking_number || '');
+            setEditDeliveryNotes(updated.delivery_notes || '');
+          }
         }
       }
     } catch (err) {
@@ -244,6 +255,9 @@ export default function AdminOrders() {
     setEditOrderStatus(order.order_status);
     setEditPaymentStatus(order.payment_status);
     setEditAdminNotes(order.admin_notes || '');
+    setEditCourierName(order.courier_name || '');
+    setEditTrackingNumber(order.tracking_number || '');
+    setEditDeliveryNotes(order.delivery_notes || '');
     setUpdateMsg(null);
   };
 
@@ -252,15 +266,26 @@ export default function AdminOrders() {
     setUpdating(true);
     setUpdateMsg(null);
 
+    const isShipmentEditable =
+      ['confirmed', 'processing', 'shipped'].includes(selectedOrder.order_status) &&
+      editOrderStatus !== 'cancelled';
+    const payload: Record<string, any> = {
+      order_status: editOrderStatus,
+      payment_status: editPaymentStatus,
+      admin_notes: editAdminNotes
+    };
+
+    if (isShipmentEditable) {
+      payload.courier_name = editCourierName;
+      payload.tracking_number = editTrackingNumber;
+      payload.delivery_notes = editDeliveryNotes;
+    }
+
     try {
       const res = await fetch(`${API_BASE_URL}/api/admin/orders/${selectedOrder.id}/status`, {
         method: 'PUT',
         headers: getAuthHeaders(),
-        body: JSON.stringify({
-          order_status: editOrderStatus,
-          payment_status: editPaymentStatus,
-          admin_notes: editAdminNotes
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
 
@@ -603,15 +628,92 @@ export default function AdminOrders() {
 
                 <div className="mb-4">
                   <label className="block text-xs font-mono text-stone-300 mb-1.5 uppercase">
-                    Admin Notes (Internal Courier Tracking # / Slip Audit)
+                    Admin Notes (Internal Slip Audit)
                   </label>
                   <input
                     type="text"
                     value={editAdminNotes}
                     onChange={(e) => setEditAdminNotes(e.target.value)}
-                    placeholder="e.g. Verified Commercial Bank branch ref. Waybill #194892..."
+                    placeholder="e.g. Verified Commercial Bank branch ref..."
                     className="w-full bg-[#141820] border border-stone-700 rounded-xl p-2.5 text-xs text-stone-100 focus:outline-none focus:border-[#B48346]"
                   />
+                </div>
+
+                {/* Shipment & Delivery Details */}
+                <div className="border-t border-stone-800/80 pt-4 mt-4 mb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h4 className="text-xs font-mono uppercase tracking-wider text-[#B48346] font-semibold">
+                      Shipment &amp; Tracking Details
+                    </h4>
+                    {!['confirmed', 'processing', 'shipped'].includes(selectedOrder.order_status) && (
+                      <span className="text-[11px] text-amber-300/90">
+                        Editable only when order is confirmed, processing, or shipped.
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
+                    <div>
+                      <label className="block text-xs font-mono text-stone-300 mb-1.5 uppercase">
+                        Courier Name
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={100}
+                        value={editCourierName}
+                        onChange={(e) => setEditCourierName(e.target.value)}
+                        disabled={!['confirmed', 'processing', 'shipped'].includes(selectedOrder.order_status)}
+                        placeholder="e.g. DHL Express, PromptX"
+                        className="w-full bg-[#141820] border border-stone-700 rounded-xl p-2.5 text-xs text-stone-100 focus:outline-none focus:border-[#B48346] disabled:opacity-50 disabled:cursor-not-allowed"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-mono text-stone-300 mb-1.5 uppercase">
+                        Tracking Number
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={100}
+                        value={editTrackingNumber}
+                        onChange={(e) => setEditTrackingNumber(e.target.value)}
+                        disabled={!['confirmed', 'processing', 'shipped'].includes(selectedOrder.order_status)}
+                        placeholder="e.g. TRK-194892"
+                        className="w-full bg-[#141820] border border-stone-700 rounded-xl p-2.5 text-xs text-stone-100 focus:outline-none focus:border-[#B48346] disabled:opacity-50 disabled:cursor-not-allowed"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="block text-xs font-mono text-stone-300 mb-1.5 uppercase">
+                      Delivery Notes (Visible to Customer)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={500}
+                      value={editDeliveryNotes}
+                      onChange={(e) => setEditDeliveryNotes(e.target.value)}
+                      disabled={!['confirmed', 'processing', 'shipped'].includes(selectedOrder.order_status)}
+                      placeholder="e.g. Dispatched from Colombo hub, signature required"
+                      className="w-full bg-[#141820] border border-stone-700 rounded-xl p-2.5 text-xs text-stone-100 focus:outline-none focus:border-[#B48346] disabled:opacity-50 disabled:cursor-not-allowed"
+                    />
+                  </div>
+
+                  {(selectedOrder.shipped_at || selectedOrder.delivered_at) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#141820]/60 border border-stone-800 rounded-xl p-3">
+                      {selectedOrder.shipped_at && (
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase text-stone-400">Shipped At</span>
+                          <span className="text-stone-200">{new Date(selectedOrder.shipped_at).toLocaleString('en-LK')}</span>
+                        </div>
+                      )}
+                      {selectedOrder.delivered_at && (
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase text-stone-400">Delivered At</span>
+                          <span className="text-stone-200">{new Date(selectedOrder.delivered_at).toLocaleString('en-LK')}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <button

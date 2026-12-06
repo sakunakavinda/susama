@@ -148,6 +148,48 @@ export default function OrderSuccess() {
                 <p className="text-stone-600">{order.city} {order.district ? `, ${order.district}` : ''}</p>
               </div>
 
+              {(order.courier_name ||
+                order.tracking_number ||
+                order.shipped_at ||
+                order.delivered_at ||
+                order.delivery_notes) && (
+                <div className="space-y-2 sm:col-span-2 pt-2 border-t border-stone-100">
+                  <span className="text-stone-500 block text-[11px]">Shipment Details</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white border border-stone-200/80 rounded-xl p-3">
+                    {order.courier_name && (
+                      <div>
+                        <span className="text-stone-500 block text-[10px] uppercase tracking-wider">Courier</span>
+                        <span className="text-stone-900 font-semibold">{order.courier_name}</span>
+                      </div>
+                    )}
+                    {order.tracking_number && (
+                      <div>
+                        <span className="text-stone-500 block text-[10px] uppercase tracking-wider">Tracking Number</span>
+                        <span className="text-stone-900 font-mono font-semibold">{order.tracking_number}</span>
+                      </div>
+                    )}
+                    {order.shipped_at && (
+                      <div>
+                        <span className="text-stone-500 block text-[10px] uppercase tracking-wider">Shipped At</span>
+                        <span className="text-stone-800">{new Date(order.shipped_at).toLocaleString('en-LK')}</span>
+                      </div>
+                    )}
+                    {order.delivered_at && (
+                      <div>
+                        <span className="text-stone-500 block text-[10px] uppercase tracking-wider">Delivered At</span>
+                        <span className="text-stone-800">{new Date(order.delivered_at).toLocaleString('en-LK')}</span>
+                      </div>
+                    )}
+                    {order.delivery_notes && (
+                      <div className="sm:col-span-2">
+                        <span className="text-stone-500 block text-[10px] uppercase tracking-wider">Delivery Notes</span>
+                        <span className="text-stone-700">{order.delivery_notes}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1 sm:col-span-2 pt-2 border-t border-stone-100">
                 <span className="text-stone-500 block text-[11px]">Payment Method</span>
                 <div className="flex items-center gap-2 text-stone-900 font-medium">
