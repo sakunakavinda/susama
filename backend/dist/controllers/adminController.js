@@ -1,14 +1,18 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getAdminSubscribers = exports.deleteReview = exports.updateReviewApproval = exports.getAdminReviews = exports.getAdminProducts = exports.updateOrderStatus = exports.getAdminOrderById = exports.getAdminOrders = exports.getDashboardStats = void 0;
+const crypto_1 = __importDefault(require("crypto"));
 const db_1 = require("../config/db");
 // 1. Executive Dashboard KPIs & Analytics
 const getDashboardStats = async (req, res) => {
     try {
-        // Total Revenue (excluding cancelled orders)
+        // Total Collected Revenue (only paid, non-cancelled orders; excludes unpaid, pending_verification, failed, refunded)
         const [revRows] = await db_1.pool.query(`SELECT COALESCE(SUM(total_amount), 0) AS total_revenue 
        FROM orders 
-       WHERE order_status != 'cancelled'`);
+       WHERE order_status != 'cancelled' AND payment_status = 'paid'`);
         // Total Orders count
         const [orderCountRows] = await db_1.pool.query(`SELECT COUNT(*) AS total_orders FROM orders`);
         // Pending Orders count (needing review/dispatch or bank slip verification)
@@ -52,7 +56,7 @@ const getDashboardStats = async (req, res) => {
     }
     catch (error) {
         console.error('Error fetching admin dashboard stats:', error);
-        return res.status(500).json({ success: false, message: 'Failed to fetch dashboard statistics', error: error.message });
+        return res.status(500).json({ success: false, message: 'Failed to fetch dashboard statistics' });
     }
 };
 exports.getDashboardStats = getDashboardStats;
@@ -60,6 +64,14 @@ exports.getDashboardStats = getDashboardStats;
 const getAdminOrders = async (req, res) => {
     try {
         const { status, payment_status, payment_method, search, limit = '50', offset = '0' } = req.query;
+        const parsedLimit = Number(limit);
+        const parsedOffset = Number(offset);
+        if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100 || !Number.isInteger(parsedOffset) || parsedOffset < 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid pagination parameters. limit must be 1-100 and offset must be >= 0.'
+            });
+        }
         let whereClause = 'WHERE 1=1';
         const params = [];
         if (status && status !== 'all') {
@@ -99,7 +111,7 @@ const getAdminOrders = async (req, res) => {
       ORDER BY o.created_at DESC
       LIMIT ? OFFSET ?
     `;
-        const queryParams = [...params, Number(limit) || 50, Number(offset) || 0];
+        const queryParams = [...params, parsedLimit, parsedOffset];
         const [orders] = await db_1.pool.query(query, queryParams);
         // Fetch items for each order
         const enrichedOrders = await Promise.all(orders.map(async (order) => {
@@ -124,7 +136,7 @@ const getAdminOrders = async (req, res) => {
     }
     catch (error) {
         console.error('Error fetching admin orders:', error);
-        return res.status(500).json({ success: false, message: 'Failed to fetch orders', error: error.message });
+        return res.status(500).json({ success: false, message: 'Failed to fetch orders' });
     }
 };
 exports.getAdminOrders = getAdminOrders;
@@ -159,40 +171,241 @@ const getAdminOrderById = async (req, res) => {
     }
     catch (error) {
         console.error('Error fetching single admin order:', error);
-        return res.status(500).json({ success: false, message: 'Server error', error: error.message });
+        return res.status(500).json({ success: false, message: 'Failed to fetch order details' });
     }
 };
 exports.getAdminOrderById = getAdminOrderById;
 // 4. Update Order Status & Payment Status
 const updateOrderStatus = async (req, res) => {
+    const connection = await db_1.pool.getConnection();
     try {
         const { id } = req.params;
         const { order_status, payment_status, admin_notes } = req.body;
-        const [existing] = await db_1.pool.query(`SELECT id, order_status, payment_status FROM orders WHERE id = ? OR order_number = ? LIMIT 1`, [id, id]);
+        const adminId = req.admin?.id || null;
+        await connection.beginTransaction();
+        const [existing] = await connection.query(`SELECT id, order_status, payment_status, payment_method, stock_deducted
+       FROM orders
+       WHERE id = ? OR order_number = ?
+       LIMIT 1
+       FOR UPDATE`, [id, id]);
         if (existing.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ success: false, message: 'Order not found' });
         }
-        const orderId = existing[0].id;
-        await db_1.pool.query(`UPDATE orders SET 
+        const order = existing[0];
+        const orderId = order.id;
+        const prevOrderStatus = order.order_status;
+        const prevPaymentStatus = order.payment_status;
+        // Transactional order confirmation & inventory deduction
+        if (order_status === 'confirmed') {
+            if (prevOrderStatus !== 'pending') {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: `Cannot confirm order in '${prevOrderStatus}' status.`
+                });
+            }
+            if (Number(order.stock_deducted) !== 0) {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: 'Stock has already been deducted for this order.'
+                });
+            }
+            // Aggregate order items by product_id
+            const [aggregatedItems] = await connection.query(`SELECT product_id, SUM(quantity) AS total_qty
+         FROM order_items
+         WHERE order_id = ?
+         GROUP BY product_id
+         ORDER BY product_id ASC`, [orderId]);
+            if (!aggregatedItems || aggregatedItems.length === 0) {
+                await connection.rollback();
+                return res.status(400).json({
+                    success: false,
+                    message: 'Cannot confirm an order with no items.'
+                });
+            }
+            const productIds = aggregatedItems.map((item) => item.product_id);
+            const placeholders = productIds.map(() => '?').join(', ');
+            // Lock products in deterministic order to reduce deadlock risk
+            const [lockedProducts] = await connection.query(`SELECT id, name, stock_quantity
+         FROM products
+         WHERE id IN (${placeholders})
+         ORDER BY id ASC
+         FOR UPDATE`, productIds);
+            const productMap = new Map();
+            for (const prod of lockedProducts) {
+                productMap.set(prod.id, prod);
+            }
+            // Verify sufficient stock and positive integer quantities before deducting anything
+            for (const item of aggregatedItems) {
+                const prod = productMap.get(item.product_id);
+                const requiredQty = Number(item.total_qty);
+                if (!Number.isInteger(requiredQty) || requiredQty <= 0) {
+                    await connection.rollback();
+                    return res.status(400).json({
+                        success: false,
+                        message: 'Order contains invalid item quantity.'
+                    });
+                }
+                if (!prod) {
+                    await connection.rollback();
+                    return res.status(400).json({
+                        success: false,
+                        message: `Product ${item.product_id} not found.`
+                    });
+                }
+                if (Number(prod.stock_quantity) < requiredQty) {
+                    await connection.rollback();
+                    return res.status(409).json({
+                        success: false,
+                        message: `Insufficient stock for "${prod.name}". Available: ${prod.stock_quantity}, Required: ${requiredQty}.`
+                    });
+                }
+            }
+            // Deduct stock atomically and record inventory_movements
+            for (const item of aggregatedItems) {
+                const prod = productMap.get(item.product_id);
+                const qty = Number(item.total_qty);
+                const prevStock = Number(prod.stock_quantity);
+                const newStock = prevStock - qty;
+                await connection.query(`UPDATE products
+           SET stock_quantity = ?,
+               is_in_stock = ?,
+               updated_at = NOW()
+           WHERE id = ?`, [newStock, newStock > 0 ? 1 : 0, prod.id]);
+                const movementId = crypto_1.default.randomUUID();
+                await connection.query(`INSERT INTO inventory_movements (
+            id, product_id, order_id, movement_type, quantity_delta, previous_stock, new_stock, note, performed_by
+          ) VALUES (?, ?, ?, 'order_confirm', ?, ?, ?, ?, ?)`, [
+                    movementId,
+                    prod.id,
+                    orderId,
+                    -qty,
+                    prevStock,
+                    newStock,
+                    `Order confirmed (${id})`,
+                    adminId
+                ]);
+            }
+            // Update order: strictly preserve existing payment_status during confirmation
+            await connection.query(`UPDATE orders SET
+          order_status = 'confirmed',
+          stock_deducted = 1,
+          confirmed_at = CURRENT_TIMESTAMP,
+          admin_notes = COALESCE(?, admin_notes),
+          updated_at = NOW()
+         WHERE id = ?`, [admin_notes || null, orderId]);
+            const historyId = crypto_1.default.randomUUID();
+            await connection.query(`INSERT INTO order_status_history (
+          id, order_id, previous_order_status, new_order_status, previous_payment_status, new_payment_status, changed_by, note
+        ) VALUES (?, ?, ?, 'confirmed', ?, ?, ?, ?)`, [
+                historyId,
+                orderId,
+                prevOrderStatus,
+                prevPaymentStatus,
+                prevPaymentStatus,
+                adminId,
+                admin_notes || 'Order confirmed by administrator'
+            ]);
+            await connection.commit();
+            return res.json({
+                success: true,
+                message: 'Order confirmed and inventory deducted successfully!',
+                data: {
+                    order_id: orderId,
+                    order_status: 'confirmed',
+                    payment_status: prevPaymentStatus,
+                    admin_notes
+                }
+            });
+        }
+        // Validate order status transitions for non-confirmation updates
+        const ALLOWED_TRANSITIONS = {
+            pending: [],
+            confirmed: ['processing'],
+            processing: ['shipped'],
+            shipped: ['delivered'],
+            delivered: [],
+            cancelled: []
+        };
+        if (order_status && order_status !== prevOrderStatus) {
+            const allowed = ALLOWED_TRANSITIONS[prevOrderStatus] || [];
+            if (!allowed.includes(order_status)) {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: `Invalid order status transition from '${prevOrderStatus}' to '${order_status}'.`
+                });
+            }
+        }
+        const ALLOWED_PAYMENT_TRANSITIONS = {
+            unpaid: ['paid', 'failed'],
+            pending_verification: ['paid', 'failed'],
+            paid: ['refunded'],
+            failed: ['pending_verification', 'unpaid'],
+            refunded: []
+        };
+        if (payment_status && payment_status !== prevPaymentStatus) {
+            const allowedPay = ALLOWED_PAYMENT_TRANSITIONS[prevPaymentStatus] || [];
+            if (!allowedPay.includes(payment_status)) {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: `Invalid payment status transition from '${prevPaymentStatus}' to '${payment_status}'.`
+                });
+            }
+            if (order.payment_method === 'bank_transfer' && payment_status === 'paid') {
+                const [approvedProofs] = await connection.query(`SELECT id FROM payment_proofs WHERE order_id = ? AND verification_status = 'approved' LIMIT 1`, [orderId]);
+                if (!approvedProofs || approvedProofs.length === 0) {
+                    await connection.rollback();
+                    return res.status(409).json({
+                        success: false,
+                        message: 'Cannot mark bank transfer order as paid without an approved payment proof.'
+                    });
+                }
+            }
+        }
+        await connection.query(`UPDATE orders SET 
         order_status = COALESCE(?, order_status),
         payment_status = COALESCE(?, payment_status),
         admin_notes = COALESCE(?, admin_notes),
         updated_at = NOW()
        WHERE id = ?`, [order_status || null, payment_status || null, admin_notes || null, orderId]);
+        if (order_status || payment_status) {
+            const historyId = crypto_1.default.randomUUID();
+            await connection.query(`INSERT INTO order_status_history (
+          id, order_id, previous_order_status, new_order_status, previous_payment_status, new_payment_status, changed_by, note
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [
+                historyId,
+                orderId,
+                prevOrderStatus,
+                order_status || prevOrderStatus,
+                prevPaymentStatus,
+                payment_status || prevPaymentStatus,
+                adminId,
+                admin_notes || null
+            ]);
+        }
+        await connection.commit();
         return res.json({
             success: true,
             message: 'Order updated successfully!',
             data: {
                 order_id: orderId,
-                order_status,
-                payment_status,
+                order_status: order_status || prevOrderStatus,
+                payment_status: payment_status || prevPaymentStatus,
                 admin_notes
             }
         });
     }
     catch (error) {
+        await connection.rollback();
         console.error('Error updating order status:', error);
-        return res.status(500).json({ success: false, message: 'Failed to update order', error: error.message });
+        return res.status(500).json({ success: false, message: 'Failed to update order' });
+    }
+    finally {
+        connection.release();
     }
 };
 exports.updateOrderStatus = updateOrderStatus;

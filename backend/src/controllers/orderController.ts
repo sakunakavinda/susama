@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import crypto from 'crypto';
 import { pool } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 
@@ -45,6 +46,23 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
       });
     }
 
+    if (payment_method === 'bank_transfer' && (!bank_transfer_ref?.trim() || !bank_transfer_time?.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide both Bank Deposit Reference and Transaction Time.'
+      });
+    }
+
+    for (const item of items) {
+      const qty = Number(item?.quantity);
+      if (!item?.id || !Number.isInteger(qty) || qty <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Every order item must have a valid product ID and a positive integer quantity.'
+        });
+      }
+    }
+
     await connection.beginTransaction();
 
     // Determine customer ID (Logged in vs Guest)
@@ -89,7 +107,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
         );
       } else {
         // Create new guest customer record
-        customerId = `cust_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+        customerId = crypto.randomUUID();
         const guestEmail = cleanEmail || `${cleanPhone.replace(/[^0-9]/g, '')}@guest.susama.lk`;
 
         await connection.query(
@@ -115,21 +133,43 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
       );
     }
 
-    // Calculate subtotal from line items
+    // Fetch authoritative product details & prices from database
+    const productIds = Array.from(new Set(items.map((item: any) => String(item.id))));
+    const placeholders = productIds.map(() => '?').join(', ');
+    const [dbProducts]: any = await connection.query(
+      `SELECT id, name, base_price, sale_price, is_active FROM products WHERE id IN (${placeholders}) AND is_active = TRUE ORDER BY id ASC FOR UPDATE`,
+      productIds
+    );
+    const productMap = new Map<string, any>();
+    for (const p of dbProducts) {
+      productMap.set(p.id, p);
+    }
+
     let subtotal = 0;
-    const orderItemsData = items.map((item: any) => {
-      const unitPrice = Number(item.price) || 0;
-      const quantity = Math.max(1, Number(item.quantity) || 1);
+    const orderItemsData: any[] = [];
+    for (const item of items) {
+      const dbProd = productMap.get(String(item.id));
+      if (!dbProd) {
+        await connection.rollback();
+        return res.status(400).json({
+          success: false,
+          message: `Invalid or unavailable product ID: ${String(item.id)}`
+        });
+      }
+      const unitPrice = dbProd.sale_price !== null && dbProd.sale_price !== undefined
+        ? Number(dbProd.sale_price)
+        : Number(dbProd.base_price);
+      const quantity = Number(item.quantity);
       const lineTotal = unitPrice * quantity;
       subtotal += lineTotal;
-      return {
-        product_id: String(item.id),
-        product_name: String(item.name),
+      orderItemsData.push({
+        product_id: dbProd.id,
+        product_name: dbProd.name,
         unit_price: unitPrice,
         quantity,
         line_total: lineTotal
-      };
-    });
+      });
+    }
 
     // Check store settings for free delivery threshold & fee
     const [settingsRows]: any = await connection.query(
@@ -149,58 +189,71 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
     const discountAmount = 0; // Can be wired to coupons
     const totalAmount = subtotal + shippingFee - discountAmount;
 
-    // Generate Luxury Order Reference Number e.g. SUS-84920
-    const randomNum = Math.floor(10000 + Math.random() * 90000);
-    const orderNumber = `SUS-${new Date().getFullYear().toString().slice(-2)}${randomNum}`;
-    const orderId = `ord_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-
-    // Insert order record
-    await connection.query(
-      `INSERT INTO orders (
-        id, customer_id, order_number, subtotal, discount_amount, shipping_fee, total_amount,
-        order_status, payment_status, payment_method, bank_transfer_ref, bank_transfer_time, customer_notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, NOW(), NOW())`,
-      [
-        orderId,
-        customerId,
-        orderNumber,
-        subtotal,
-        discountAmount,
-        shippingFee,
-        totalAmount,
-        payment_method === 'cod' ? 'unpaid' : 'pending_verification',
-        payment_method,
-        bank_transfer_ref?.trim() || null,
-        bank_transfer_time?.trim() || null,
-        customer_notes?.trim() || null
-      ]
-    );
-
-    // Insert order items with product_id verification
-    for (const item of orderItemsData) {
-      let resolvedProductId = item.product_id;
-      const [pCheck]: any = await connection.query(`SELECT id FROM products WHERE id = ? LIMIT 1`, [resolvedProductId]);
-      if (!pCheck || pCheck.length === 0) {
-        // Fallback: check by product name
-        const [byName]: any = await connection.query(`SELECT id FROM products WHERE name LIKE ? LIMIT 1`, [`%${item.product_name}%`]);
-        if (byName && byName.length > 0) {
-          resolvedProductId = byName[0].id;
-        } else {
-          const [anyProd]: any = await connection.query(`SELECT id FROM products LIMIT 1`);
-          if (anyProd && anyProd.length > 0) {
-            resolvedProductId = anyProd[0].id;
-          }
+    // Generate Luxury Order Reference Number e.g. SUS-2684920 with bounded retry on collision
+    const orderId = crypto.randomUUID();
+    let orderNumber = '';
+    let orderInserted = false;
+    const maxRetries = 5;
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      const randomNum = crypto.randomInt(10000, 99999);
+      orderNumber = `SUS-${new Date().getFullYear().toString().slice(-2)}${randomNum}`;
+      try {
+        await connection.query(
+          `INSERT INTO orders (
+            id, customer_id, order_number, subtotal, discount_amount, shipping_fee, total_amount,
+            order_status, payment_status, payment_method, bank_transfer_ref, bank_transfer_time, customer_notes, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, NOW(), NOW())`,
+          [
+            orderId,
+            customerId,
+            orderNumber,
+            subtotal,
+            discountAmount,
+            shippingFee,
+            totalAmount,
+            payment_method === 'cod' ? 'unpaid' : 'pending_verification',
+            payment_method,
+            bank_transfer_ref?.trim() || null,
+            bank_transfer_time?.trim() || null,
+            customer_notes?.trim() || null
+          ]
+        );
+        orderInserted = true;
+        break;
+      } catch (insertErr: any) {
+        const isOrderNumberDup =
+          (insertErr?.code === 'ER_DUP_ENTRY' || insertErr?.errno === 1062) &&
+          String(insertErr?.sqlMessage || insertErr?.message || '').includes('order_number');
+        if (isOrderNumberDup && attempt < maxRetries - 1) {
+          continue;
         }
+        throw insertErr;
       }
+    }
 
-      const orderItemId = `item_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    if (!orderInserted) {
+      throw new Error('Failed to generate a unique order number after maximum attempts.');
+    }
+
+    // Insert order items
+    for (const item of orderItemsData) {
+      const orderItemId = crypto.randomUUID();
       await connection.query(
         `INSERT INTO order_items (
           id, order_id, product_id, product_name, unit_price, quantity, line_total
         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [orderItemId, orderId, resolvedProductId, item.product_name, item.unit_price, item.quantity, item.line_total]
+        [orderItemId, orderId, item.product_id, item.product_name, item.unit_price, item.quantity, item.line_total]
       );
     }
+
+    // Record initial 'pending' status in order_status_history
+    const initialPaymentStatus = payment_method === 'cod' ? 'unpaid' : 'pending_verification';
+    await connection.query(
+      `INSERT INTO order_status_history (
+        id, order_id, previous_order_status, new_order_status, previous_payment_status, new_payment_status, changed_by, note
+      ) VALUES (?, ?, NULL, 'pending', NULL, ?, NULL, 'Order placed by customer')`,
+      [crypto.randomUUID(), orderId, initialPaymentStatus]
+    );
 
     await connection.commit();
 
@@ -226,8 +279,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response) => {
     console.error('Error creating order:', error);
     return res.status(500).json({
       success: false,
-      message: 'Failed to place order. Please try again.',
-      error: error.message
+      message: 'Failed to place order. Please try again.'
     });
   } finally {
     connection.release();
@@ -276,7 +328,7 @@ export const getOrderByNumber = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error('Error fetching order by number:', error);
-    return res.status(500).json({ success: false, message: 'Server error', error: error.message });
+    return res.status(500).json({ success: false, message: 'Failed to fetch order details' });
   }
 };
 
@@ -316,6 +368,6 @@ export const getMyOrders = async (req: AuthenticatedRequest, res: Response) => {
     });
   } catch (error: any) {
     console.error('Error fetching customer orders:', error);
-    return res.status(500).json({ success: false, message: 'Server error', error: error.message });
+    return res.status(500).json({ success: false, message: 'Failed to fetch your orders' });
   }
 };
