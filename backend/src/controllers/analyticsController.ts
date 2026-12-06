@@ -191,12 +191,16 @@ export const getAdminAnalytics = async (req: AuthenticatedRequest, res: Response
         COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? AND payment_status = 'paid' AND order_status != 'cancelled' THEN total_amount ELSE 0 END), 0) AS curr_paid_revenue,
         COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END), 0) AS curr_total_orders,
         COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? AND payment_status = 'paid' AND order_status != 'cancelled' THEN 1 ELSE 0 END), 0) AS curr_paid_orders,
+        COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? AND payment_method = 'cod' AND payment_status = 'unpaid' AND order_status != 'cancelled' THEN total_amount ELSE 0 END), 0) AS curr_upcoming_cod_revenue,
+        COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? AND payment_method = 'cod' AND payment_status = 'unpaid' AND order_status != 'cancelled' THEN 1 ELSE 0 END), 0) AS curr_upcoming_cod_orders,
         COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? AND payment_status = 'paid' AND order_status != 'cancelled' THEN total_amount ELSE 0 END), 0) AS prev_paid_revenue,
         COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END), 0) AS prev_total_orders,
         COALESCE(SUM(CASE WHEN created_at >= ? AND created_at < ? AND payment_status = 'paid' AND order_status != 'cancelled' THEN 1 ELSE 0 END), 0) AS prev_paid_orders
        FROM orders
        WHERE created_at >= ? AND created_at < ?`,
       [
+        currStartTs, currEndTs,
+        currStartTs, currEndTs,
         currStartTs, currEndTs,
         currStartTs, currEndTs,
         currStartTs, currEndTs,
@@ -210,6 +214,8 @@ export const getAdminAnalytics = async (req: AuthenticatedRequest, res: Response
     const currPaidRevenue = Number(ov.curr_paid_revenue || 0);
     const currTotalOrders = Number(ov.curr_total_orders || 0);
     const currPaidOrders = Number(ov.curr_paid_orders || 0);
+    const currUpcomingCodRevenue = Number(ov.curr_upcoming_cod_revenue || 0);
+    const currUpcomingCodOrders = Number(ov.curr_upcoming_cod_orders || 0);
     const prevPaidRevenue = Number(ov.prev_paid_revenue || 0);
     const prevTotalOrders = Number(ov.prev_total_orders || 0);
     const prevPaidOrders = Number(ov.prev_paid_orders || 0);
@@ -394,6 +400,8 @@ export const getAdminAnalytics = async (req: AuthenticatedRequest, res: Response
           total_orders_placed: currTotalOrders,
           paid_orders_count: currPaidOrders,
           average_order_value: averageOrderValue,
+          upcoming_cod_revenue: currUpcomingCodRevenue,
+          upcoming_cod_orders_count: currUpcomingCodOrders,
           new_customers: Number(custStats.new_customers_in_period || 0),
           previous_period: {
             paid_revenue: prevPaidRevenue,

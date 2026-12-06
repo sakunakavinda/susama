@@ -52,6 +52,8 @@ interface AnalyticsData {
     total_orders_placed: number;
     paid_orders_count: number;
     average_order_value: number | null;
+    upcoming_cod_revenue: number;
+    upcoming_cod_orders_count: number;
     new_customers: number;
     previous_period: {
       paid_revenue: number;
@@ -754,22 +756,45 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* Average Order Value */}
-          <div className="bg-[#141820] border border-stone-800/90 rounded-2xl p-5 sm:p-6 hover:border-[#B48346]/40 transition-colors">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-mono uppercase tracking-wider text-stone-300">Average Order Value</span>
-              <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                <HiOutlineReceiptPercent className="w-5 h-5" />
+          {/* Average Order Value + Upcoming Revenue (COD) Stacked Column */}
+          <div className="grid grid-rows-2 gap-3 h-full">
+            <div className="bg-[#141820] border border-stone-800/90 rounded-2xl px-4 py-3.5 hover:border-[#B48346]/40 transition-colors flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-stone-300">
+                  Average Order Value
+                </span>
+                <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <HiOutlineReceiptPercent className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 mt-1">
+                <div className="text-xl xl:text-2xl font-heading font-light text-white tracking-tight tabular-nums">
+                  {analytics.overview.average_order_value !== null
+                    ? formatLKR(analytics.overview.average_order_value)
+                    : 'N/A'}
+                </div>
+                <span className="text-[10px] text-stone-400">Per paid order</span>
               </div>
             </div>
-            <div className="text-2xl xl:text-3xl font-heading font-light text-white tracking-tight tabular-nums">
-              {analytics.overview.average_order_value !== null
-                ? formatLKR(analytics.overview.average_order_value)
-                : 'N/A'}
+
+            <div className="bg-[#141820] border border-stone-800/90 rounded-2xl px-4 py-3.5 hover:border-[#B48346]/40 transition-colors flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-stone-300">
+                  Upcoming Revenue (COD)
+                </span>
+                <div className="p-1.5 rounded-lg bg-amber-500/10 text-[#F3C082] border border-amber-500/20">
+                  <HiOutlineCurrencyDollar className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 mt-1">
+                <div className="text-xl xl:text-2xl font-heading font-light text-[#F3C082] tracking-tight tabular-nums">
+                  {formatLKR(analytics.overview.upcoming_cod_revenue)}
+                </div>
+                <span className="text-[10px] text-stone-400">
+                  {safeNumber(analytics.overview.upcoming_cod_orders_count)} unpaid COD
+                </span>
+              </div>
             </div>
-            <p className="text-[11px] text-stone-400 mt-3">
-              Paid revenue per paid, non-cancelled order
-            </p>
           </div>
 
           {/* New Customers */}
@@ -790,25 +815,31 @@ export default function AdminDashboard() {
         {/* 3. Revenue Analytics Chart + Sales by Category */}
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Revenue Analytics Area/Line Chart (2 cols) */}
-          <div className="lg:col-span-2 bg-[#141820] border border-stone-800/90 rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
-            <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-              <div>
-                <h2 className="font-heading text-lg font-medium text-white">Revenue Analytics</h2>
-                <p className="text-xs text-stone-400 mt-0.5">
-                  Paid, non-cancelled order revenue grouped by {analytics.period.grouping} (based on order creation date)
-                </p>
-              </div>
-              {hoveredPointIdx !== null && chartPoints[hoveredPointIdx] && (
-                <div className="px-3 py-1.5 rounded-xl bg-[#0E1015] border border-stone-700 text-xs font-mono">
-                  <span className="text-stone-400">{chartPoints[hoveredPointIdx].label}: </span>
-                  <span className="font-semibold text-[#F3C082]">
-                    {formatLKR(chartPoints[hoveredPointIdx].paid_revenue)}
+          <div className="lg:col-span-2 bg-[#141820] border border-stone-800/90 rounded-2xl p-5 sm:p-6 flex flex-col">
+            <div className="mb-3">
+              <h2 className="font-heading text-lg font-medium text-white">Revenue Analytics</h2>
+              <p className="text-xs text-stone-400 mt-0.5">
+                Paid, non-cancelled order revenue grouped by {analytics.period.grouping} (based on order creation date)
+              </p>
+            </div>
+
+            <div className="mb-4 h-9 px-3.5 rounded-xl bg-[#0E1015] border border-stone-800 text-xs font-mono flex items-center justify-between gap-2 overflow-hidden">
+              {hoveredPointIdx !== null && chartPoints[hoveredPointIdx] ? (
+                <>
+                  <span className="text-stone-300 truncate">
+                    {chartPoints[hoveredPointIdx].label}:{' '}
+                    <span className="font-semibold text-[#F3C082] tabular-nums">
+                      {formatLKR(chartPoints[hoveredPointIdx].paid_revenue)}
+                    </span>
                   </span>
-                  <span className="text-stone-400 ml-2">
-                    ({chartPoints[hoveredPointIdx].paid_orders_count} paid / {chartPoints[hoveredPointIdx].total_orders}{' '}
-                    total)
+                  <span className="text-stone-400 whitespace-nowrap tabular-nums">
+                    {chartPoints[hoveredPointIdx].paid_orders_count} paid / {chartPoints[hoveredPointIdx].total_orders} total
                   </span>
-                </div>
+                </>
+              ) : (
+                <span className="text-stone-500 text-[11px] truncate">
+                  Hover over chart points to inspect daily/period paid revenue
+                </span>
               )}
             </div>
 
@@ -819,6 +850,7 @@ export default function AdminDashboard() {
                   role="img"
                   aria-label="Paid revenue trend chart"
                   className="w-full h-56 sm:h-64 min-w-[460px]"
+                  onMouseLeave={() => setHoveredPointIdx(null)}
                 >
                   <defs>
                     <linearGradient id="susamaRevenueGrad" x1="0" y1="0" x2="0" y2="1">
@@ -897,14 +929,13 @@ export default function AdminDashboard() {
                           strokeWidth="1.5"
                         />
                         <rect
-                          x={pt.x - Math.max(6, plotW / Math.max(chartPoints.length * 2, 2))}
+                          x={pt.x - (series.length <= 1 ? plotW / 2 : plotW / Math.max((chartPoints.length - 1) * 2, 2))}
                           y={padT}
-                          width={Math.max(12, plotW / Math.max(chartPoints.length, 1))}
+                          width={series.length <= 1 ? plotW : plotW / Math.max(chartPoints.length - 1, 1)}
                           height={plotH}
                           fill="transparent"
                           className="cursor-pointer"
                           onMouseEnter={() => setHoveredPointIdx(i)}
-                          onMouseLeave={() => setHoveredPointIdx(null)}
                         />
                       </g>
                     );

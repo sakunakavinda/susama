@@ -95,7 +95,7 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
 
   addItem: (product) => {
     if (!useAuthStore.getState().isAuthenticated) {
-      useAuthStore.getState().openAuthModal('login');
+      useAuthStore.getState().openAuthModal('signin');
       return;
     }
 

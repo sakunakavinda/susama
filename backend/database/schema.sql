@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_status VARCHAR(50) DEFAULT 'unpaid', -- unpaid, paid, refunded
   payment_method VARCHAR(50) NOT NULL, -- cod, bank_transfer, whatsapp
   bank_transfer_ref VARCHAR(255) NULL,
+  bank_transfer_time VARCHAR(100) NULL,
   customer_notes TEXT NULL,
   admin_notes TEXT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

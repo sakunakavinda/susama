@@ -14,10 +14,18 @@ import {
   HiOutlineArrowLeft,
   HiLockClosed,
   HiOutlineClipboardDocumentCheck,
-  HiOutlineDocumentDuplicate
+  HiOutlineDocumentDuplicate,
+  HiOutlineArrowUpTray,
+  HiOutlineDocumentText,
+  HiOutlineXMark,
+  HiOutlineExclamationCircle
 } from 'react-icons/hi2';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { API_BASE_URL } from '../config/api';
+
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
 
 export default function Checkout() {
   const navigate = useNavigate();
@@ -32,7 +40,7 @@ export default function Checkout() {
     shippingSettings
   } = useCartStore();
 
-  const { customer, isAuthenticated, token } = useAuthStore();
+  const { customer, isAuthenticated, token, openAuthModal } = useAuthStore();
 
   // Form State
   const [name, setName] = useState('');
@@ -49,6 +57,8 @@ export default function Checkout() {
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'bank_transfer'>('cod');
   const [bankRef, setBankRef] = useState('');
   const [bankTransactionTime, setBankTransactionTime] = useState('');
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [proofError, setProofError] = useState<string | null>(null);
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [bankDetails, setBankDetails] = useState({
     bank_name: 'Commercial Bank',
@@ -60,6 +70,8 @@ export default function Checkout() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submissionAttempted, setSubmissionAttempted] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   // Sync latest shipping settings on mount
   useEffect(() => {
@@ -68,7 +80,7 @@ export default function Checkout() {
 
   // Sync latest corporate bank settings from database
   useEffect(() => {
-    fetch('http://localhost:5001/api/settings/bank')
+    fetch(`${API_BASE_URL}/api/settings/bank`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.data) {
@@ -159,9 +171,37 @@ export default function Checkout() {
     );
   }
 
+  const handleProofFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setProofError(null);
+    setErrorMessage(null);
+    const file = e.target.files?.[0] || null;
+    if (!file) {
+      setProofFile(null);
+      return;
+    }
+
+    const dotIndex = file.name.lastIndexOf('.');
+    const ext = dotIndex >= 0 ? file.name.slice(dotIndex).toLowerCase() : '';
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      setProofFile(null);
+      e.target.value = '';
+      setProofError('Allowed file formats: JPG, JPEG, PNG, WEBP, PDF.');
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      setProofFile(null);
+      e.target.value = '';
+      setProofError('File exceeds the 5 MB maximum size limit.');
+      return;
+    }
+    setProofFile(file);
+  };
+
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmissionAttempted(true);
     setErrorMessage(null);
+    setProofError(null);
 
     // Validation
     if (!name.trim()) {
@@ -176,16 +216,35 @@ export default function Checkout() {
       setErrorMessage('Please enter your delivery street address and city.');
       return;
     }
-    if (paymentMethod === 'bank_transfer' && !bankRef.trim()) {
-      setErrorMessage('Please provide your Bank Deposit Reference or Transaction Slip ID.');
-      return;
-    }
-    if (paymentMethod === 'bank_transfer' && !bankTransactionTime.trim()) {
-      setErrorMessage('Please provide the Bank Transfer Transaction Time.');
-      return;
+    if (paymentMethod === 'bank_transfer') {
+      if (!bankRef.trim()) {
+        setErrorMessage('Please provide your Bank Deposit Reference or Transaction Slip ID.');
+        return;
+      }
+      if (!bankTransactionTime.trim()) {
+        setErrorMessage('Please provide the Bank Transfer Transaction Time.');
+        return;
+      }
+      if (!isAuthenticated || !token) {
+        setErrorMessage('Please sign in to upload your bank transfer payment proof.');
+        openAuthModal('signin');
+        return;
+      }
+      if (!proofFile) {
+        const msg = 'Please upload your receipt (JPG, PNG, WEBP, or PDF, max 5 MB).';
+        setProofError(msg);
+        setErrorMessage('Payment receipt is required for Bank Transfer orders. Please upload your receipt before confirming.');
+        return;
+      }
     }
 
+    setShowConfirm(true);
+  };
+
+  const handleConfirmOrder = async () => {
+    setShowConfirm(false);
     setIsSubmitting(true);
+    setErrorMessage(null);
 
     try {
       const headers: Record<string, string> = {
@@ -216,12 +275,7 @@ export default function Checkout() {
         }))
       };
 
-      if (!window.confirm('Are you sure you want to place this order?')) {
-        setIsSubmitting(false);
-        return;
-      }
-
-      const res = await fetch('http://localhost:5001/api/orders', {
+      const res = await fetch(`${API_BASE_URL}/api/orders`, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload)
@@ -236,13 +290,50 @@ export default function Checkout() {
       }
 
       const orderNumber = data.data.order_number;
+      const orderId = data.data.order_id;
+      let proofUploadError: string | null = null;
+
+      if (paymentMethod === 'bank_transfer' && proofFile && token) {
+        try {
+          const formData = new FormData();
+          formData.append('proof', proofFile);
+          const proofRes = await fetch(
+            `${API_BASE_URL}/api/orders/${encodeURIComponent(orderId)}/payment-proofs`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`
+              },
+              body: formData
+            }
+          );
+          const proofData = await proofRes.json().catch(() => null);
+          if (!proofRes.ok || !proofData?.success) {
+            proofUploadError =
+              proofData?.message ||
+              'Order placed, but your payment proof upload failed. Please upload it below.';
+          }
+        } catch (uploadErr) {
+          console.error('Payment proof upload error after checkout:', uploadErr);
+          proofUploadError =
+            'Order placed, but a network error occurred while uploading your payment proof. Please upload it below.';
+        }
+      }
+
       clearCart();
-      navigate(`/order-success/${orderNumber}`);
+      navigate(
+        `/order-success/${orderNumber}`,
+        proofUploadError ? { state: { proofUploadError } } : undefined
+      );
     } catch (err: any) {
       console.error('Checkout error:', err);
       setErrorMessage('Network connection error. Please try again.');
       setIsSubmitting(false);
     }
+  };
+
+  const handleCancelConfirm = () => {
+    setShowConfirm(false);
   };
 
   return (
@@ -625,6 +716,70 @@ export default function Checkout() {
                             />
                           </div>
                         </div>
+
+                        {/* Compulsory Payment Proof Upload */}
+                        <div className="pt-1 space-y-2">
+                          <label className="block text-[11px] font-medium text-stone-700">
+                            Payment Proof / Transfer Slip <span className="text-amber-600">*</span>
+                            <span className="ml-1.5 text-[10px] font-normal text-stone-500">
+                              (Required · JPG, PNG, WEBP, or PDF up to 5 MB)
+                            </span>
+                          </label>
+
+                          {!isAuthenticated && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                              <span className="flex items-center gap-1.5">
+                                <HiOutlineExclamationCircle className="w-4 h-4 text-amber-700 flex-shrink-0" />
+                                Sign in is required to attach and verify your bank transfer slip.
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => openAuthModal('signin')}
+                                className="px-2.5 py-1 rounded bg-stone-900 hover:bg-brand-primary text-white text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                              >
+                                Sign In
+                              </button>
+                            </div>
+                          )}
+
+                          {proofFile ? (
+                            <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-white border border-emerald-300 rounded-md text-xs shadow-2xs">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <HiOutlineDocumentText className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                                <span className="font-medium text-stone-900 truncate">{proofFile.name}</span>
+                                <span className="text-[11px] text-stone-500 flex-shrink-0">
+                                  ({(proofFile.size / 1024 / 1024).toFixed(2)} MB)
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProofFile(null);
+                                  setProofError(null);
+                                }}
+                                aria-label="Remove selected payment proof"
+                                className="p-1 text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
+                              >
+                                <HiOutlineXMark className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <label className="flex items-center justify-center gap-2 w-full px-3 py-3 border border-dashed border-stone-300 hover:border-brand-primary bg-white rounded-md cursor-pointer transition-colors text-xs text-stone-600">
+                              <HiOutlineArrowUpTray className="w-4 h-4 text-brand-secondary flex-shrink-0" />
+                              <span>Click to upload transfer receipt / screenshot</span>
+                              <input
+                                type="file"
+                                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                onChange={handleProofFileChange}
+                                className="hidden"
+                              />
+                            </label>
+                          )}
+
+                          {proofError && (
+                            <p className="text-[11px] font-medium text-rose-600">{proofError}</p>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -716,6 +871,14 @@ export default function Checkout() {
                 </span>
               </div>
 
+              {/* Receipt upload reminder when proof is missing */}
+              {paymentMethod === 'bank_transfer' && submissionAttempted && !proofFile && (
+                <div className="mb-4 p-3 rounded-md bg-rose-50 border-l-3 border-rose-500 text-rose-800 text-xs flex items-start gap-2.5 shadow-2xs">
+                  <span className="font-bold text-rose-600">!</span>
+                  <span>Please upload your receipt before confirming the order.</span>
+                </div>
+              )}
+
               {/* Submit CTA Button */}
               <button
                 type="submit"
@@ -745,6 +908,74 @@ export default function Checkout() {
         </div>
 
       </div>
+
+      {/* Order Confirmation Overlay */} 
+      {showConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-950/80 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Confirm Order">
+          <div className="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-md p-6 sm:p-8 animate-fade-in">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-lg font-heading font-bold text-stone-900">Confirm Order</h3>
+              <button
+                type="button"
+                onClick={handleCancelConfirm}
+                className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-600 hover:text-stone-900 transition-colors"
+                aria-label="Cancel"
+              >
+                <HiOutlineXMark className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 mb-6">
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-stone-600">Order Total</span>
+                <span className="font-bold text-stone-900">LKR {grandTotal.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-stone-600">Items</span>
+                <span className="font-medium text-stone-900">{items.length} {items.length === 1 ? 'item' : 'items'}</span>
+              </div>
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-stone-600">Payment Method</span>
+                <span className="font-medium text-stone-900 capitalize">
+                  {paymentMethod === 'cod' ? 'Cash on Delivery' : 'Bank Transfer'}
+                </span>
+              </div>
+              {paymentMethod === 'bank_transfer' && proofFile && (
+                <div className="flex items-center gap-2 text-sm p-2 rounded bg-emerald-50 border border-emerald-200 text-emerald-800">
+                  <HiCheck className="w-4 h-4 flex-shrink-0" />
+                  <span className="font-medium">Payment receipt attached ({proofFile.name})</span>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-4 border-t border-stone-200 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={handleCancelConfirm}
+                disabled={isSubmitting}
+                className="flex-1 py-2.5 rounded-lg bg-stone-50 border border-stone-200 text-stone-700 font-semibold text-xs sm:text-sm hover:bg-stone-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmOrder}
+                disabled={isSubmitting}
+                className="flex-1 py-2.5 rounded-lg bg-gradient-to-r from-brand-primary to-brand-secondary text-white font-semibold text-xs sm:text-sm hover:brightness-105 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md active:scale-[0.99]"
+              >
+                {isSubmitting ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Placing Order…</span>
+                  </span>
+                ) : (
+                  'Confirm Order'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

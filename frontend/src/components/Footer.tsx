@@ -1,6 +1,32 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { API_BASE_URL } from '../config/api';
+
+interface Category {
+  id: string;
+  name: string;
+  slug?: string;
+}
 
 export default function Footer() {
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/categories`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.data)) {
+          setCategories(data.data);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.log('Footer categories API error:', err);
+        setLoading(false);
+      });
+  }, []);
+
   return (
     <footer className="bg-gray-950 text-gray-400 border-t border-gray-800/80 pt-16 sm:pt-20 pb-12 w-full px-4 sm:px-6 lg:px-12 font-sans">
       <div className="max-w-7xl mx-auto">
@@ -49,21 +75,37 @@ export default function Footer() {
             <h4 className="text-white font-heading text-sm font-bold tracking-wider uppercase mb-1">
               Collections
             </h4>
-            <Link to="/products?category=shampoos" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
-              Shampoos & Cleansers
-            </Link>
-            <Link to="/products?category=conditioners" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
-              Nourishing Conditioners
-            </Link>
-            <Link to="/products?category=hair-treatments" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
-              Hair Treatments & Oils
-            </Link>
-            <Link to="/products?category=curl-care-styling" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
-              Curl Care & Styling
-            </Link>
-            <Link to="/products?category=hair-perfumes" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
-              Hair Perfumes & Mists
-            </Link>
+            {loading ? (
+              <div className="text-xs text-gray-500">Loading collections…</div>
+            ) : categories.length > 0 ? (
+              categories.map((cat) => (
+                <Link
+                  key={cat.id}
+                  to={`/products?category=${cat.slug || cat.id}`}
+                  className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors"
+                >
+                  {cat.name}
+                </Link>
+              ))
+            ) : (
+              <>
+                <Link to="/products?category=shampoos" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
+                  Shampoos & Cleansers
+                </Link>
+                <Link to="/products?category=conditioners" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
+                  Nourishing Conditioners
+                </Link>
+                <Link to="/products?category=hair-treatments" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
+                  Hair Treatments & Oils
+                </Link>
+                <Link to="/products?category=curl-care-styling" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
+                  Curl Care & Styling
+                </Link>
+                <Link to="/products?category=hair-perfumes" className="text-xs sm:text-sm text-gray-400 hover:text-brand-primary transition-colors">
+                  Hair Perfumes & Mists
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Customer Care */}
@@ -92,6 +134,19 @@ export default function Footer() {
             <span className="hover:text-gray-400 cursor-pointer">Terms of Service</span>
             <span className="hover:text-gray-400 cursor-pointer">Shipping & Returns</span>
           </div>
+        </div>
+
+        {/* Designed & Developed By */}
+        <div className="mt-8 pt-6 border-t border-gray-900 flex items-center justify-center gap-2 text-xs text-gray-500 sm:text-sm">
+          <span className="font-medium text-gray-400">designed and developed by dubLive technologies</span>
+          <img
+            src="/images/branding/dublive-logo.png"
+            alt="Dub Live Technologies"
+            className="h-5 sm:h-6 w-auto object-contain"
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = 'none';
+            }}
+          />
         </div>
       </div>
     </footer>

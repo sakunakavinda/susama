@@ -119,7 +119,7 @@ export const useCartStore = create<CartState>((set, get) => ({
 
   addItem: (product, quantity = 1) => {
     if (!useAuthStore.getState().isAuthenticated) {
-      useAuthStore.getState().openAuthModal('login');
+      useAuthStore.getState().openAuthModal('signin');
       return;
     }
 

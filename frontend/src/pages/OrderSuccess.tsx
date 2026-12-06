@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
 import PaymentProofModal, { type CustomerPaymentProof } from '../components/PaymentProofModal';
 import { API_BASE_URL } from '../config/api';
@@ -9,11 +9,16 @@ import {
   HiOutlineBuildingLibrary,
   HiOutlineBanknotes,
   HiOutlineArrowRight,
+  HiOutlineTruck,
+  HiOutlineExclamationTriangle,
   HiSparkles
 } from 'react-icons/hi2';
 
 export default function OrderSuccess() {
   const { orderNumber } = useParams<{ orderNumber: string }>();
+  const location = useLocation();
+  const initialProofUploadError =
+    (location.state as { proofUploadError?: string } | null)?.proofUploadError || null;
   const { token, isAuthenticated } = useAuthStore();
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -22,6 +27,7 @@ export default function OrderSuccess() {
   const [proofsLoaded, setProofsLoaded] = useState(false);
   const [proofsError, setProofsError] = useState<string | null>(null);
   const [showProofModal, setShowProofModal] = useState(false);
+  const [showTrackModal, setShowTrackModal] = useState(false);
 
   const fetchProofs = useCallback(async (ordId: string) => {
     if (!token) return;
@@ -240,6 +246,12 @@ export default function OrderSuccess() {
                         </div>
                       ) : (
                         <>
+                          {initialProofUploadError && proofs.length === 0 && (
+                            <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                              <HiOutlineExclamationTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                              <span>{initialProofUploadError}</span>
+                            </div>
+                          )}
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-stone-700">
                               Payment Proof Status:{' '}
@@ -305,6 +317,17 @@ export default function OrderSuccess() {
 
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+          {order && (
+            <button
+              type="button"
+              onClick={() => setShowTrackModal(true)}
+              className="flex-1 py-3 px-5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs sm:text-sm shadow-md text-center transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <HiOutlineTruck className="w-4 h-4" />
+              <span>Track Order</span>
+            </button>
+          )}
+
           <Link
             to="/products"
             className="flex-1 py-3 px-5 rounded-lg bg-gradient-to-r from-brand-primary to-brand-secondary hover:brightness-105 text-white font-semibold text-xs sm:text-sm shadow-md text-center transition-all flex items-center justify-center gap-2 cursor-pointer"
@@ -323,6 +346,155 @@ export default function OrderSuccess() {
         </div>
 
       </div>
+
+      {/* Order Tracking Timeline Modal */}
+      {showTrackModal && order && (() => {
+        const steps = [
+          { key: 'pending', label: 'Order Placed', desc: 'Awaiting confirmation from our team' },
+          { key: 'confirmed', label: 'Order Accepted', desc: 'Confirmed and queued for fulfillment' },
+          { key: 'processing', label: 'Processing', desc: 'Carefully preparing & packaging your ritual' },
+          { key: 'shipped', label: 'Shipped', desc: 'On the way with our island courier' },
+          { key: 'delivered', label: 'Delivered', desc: 'Completed & delivered to your doorstep' },
+        ];
+        const status = (order.order_status || 'pending').toLowerCase();
+        const isCancelled = status === 'cancelled';
+        const currentIdx = steps.findIndex((s) => s.key === status);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            onClick={() => setShowTrackModal(false)}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-stone-200 space-y-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-stone-100 pb-4">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-brand-primary">
+                    Order Tracking
+                  </span>
+                  <h3 className="text-lg font-heading font-bold text-stone-900 font-mono">
+                    {order.order_number}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTrackModal(false)}
+                  className="text-stone-400 hover:text-stone-700 text-sm font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+
+              {isCancelled ? (
+                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+                  <p className="font-bold">Order Cancelled</p>
+                  <p className="text-xs text-rose-600 mt-1">
+                    This order has been cancelled. Please contact support if you have any questions.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {steps.map((step, idx) => {
+                    const isCompleted = currentIdx >= idx;
+                    const isCurrent = currentIdx === idx;
+                    return (
+                      <div key={step.key} className="flex items-start gap-3.5">
+                        <div className="flex flex-col items-center">
+                          <div
+                            className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border transition-colors ${
+                              isCurrent
+                                ? 'bg-brand-primary text-white border-brand-primary ring-4 ring-brand-primary/20'
+                                : isCompleted
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-stone-100 text-stone-400 border-stone-200'
+                            }`}
+                          >
+                            {isCompleted ? '✓' : idx + 1}
+                          </div>
+                          {idx < steps.length - 1 && (
+                            <div
+                              className={`w-0.5 h-6 mt-1 ${
+                                currentIdx > idx ? 'bg-emerald-500' : 'bg-stone-200'
+                              }`}
+                            />
+                          )}
+                        </div>
+                        <div className="pt-0.5">
+                          <p
+                            className={`text-sm font-semibold ${
+                              isCurrent
+                                ? 'text-brand-primary'
+                                : isCompleted
+                                ? 'text-stone-900'
+                                : 'text-stone-400'
+                            }`}
+                          >
+                            {step.label}
+                            {isCurrent && (
+                              <span className="ml-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                Current
+                              </span>
+                            )}
+                          </p>
+                          <p className={`text-xs ${isCompleted ? 'text-stone-500' : 'text-stone-400'}`}>
+                            {step.desc}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {(order.courier_name ||
+                order.tracking_number ||
+                order.shipped_at ||
+                order.delivered_at ||
+                order.delivery_notes) && (
+                <div className="border-t border-stone-100 pt-4 space-y-2.5 text-xs">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-stone-700">
+                    Shipment Details
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-stone-50 rounded-2xl p-3.5 border border-stone-200/70">
+                    {order.courier_name && (
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Courier</span>
+                        <span className="font-semibold text-stone-900">{order.courier_name}</span>
+                      </div>
+                    )}
+                    {order.tracking_number && (
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Tracking Number</span>
+                        <span className="font-mono font-semibold text-stone-900">{order.tracking_number}</span>
+                      </div>
+                    )}
+                    {order.shipped_at && (
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Shipped At</span>
+                        <span className="text-stone-800">{new Date(order.shipped_at).toLocaleString('en-LK')}</span>
+                      </div>
+                    )}
+                    {order.delivered_at && (
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Delivered At</span>
+                        <span className="text-stone-800">{new Date(order.delivered_at).toLocaleString('en-LK')}</span>
+                      </div>
+                    )}
+                    {order.delivery_notes && (
+                      <div className="sm:col-span-2">
+                        <span className="block text-[10px] uppercase tracking-wider text-stone-500">Delivery Notes</span>
+                        <span className="text-stone-700">{order.delivery_notes}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {showProofModal && isAuthenticated && order && token && (
         <PaymentProofModal
