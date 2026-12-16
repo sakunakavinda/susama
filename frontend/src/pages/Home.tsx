@@ -650,7 +650,7 @@ const filteredProducts = products.filter((prod) => {
       {/* ══════════════════════════════════════════
           2.5. THE RITUAL IN MOTION (CINEMATIC VIDEO)
       ══════════════════════════════════════════ */}
-      <section className="w-full py-16 sm:py-20 md:py-24 bg-gradient-to-b from-white via-amber-50/20 to-white relative overflow-hidden border-b border-gray-100">
+      <section id="demo-home-ritual" className="w-full py-16 sm:py-20 md:py-24 bg-gradient-to-b from-white via-amber-50/20 to-white relative overflow-hidden border-b border-gray-100">
         {/* Small Dotted Animated Background */}
         <div 
           className="absolute inset-0 animate-dotted-bg pointer-events-none opacity-90 z-0"
@@ -997,7 +997,7 @@ const filteredProducts = products.filter((prod) => {
       {/* ══════════════════════════════════════════
           3. SHOP BY CATEGORY
       ══════════════════════════════════════════ */}
-      <section className="w-full py-20 sm:py-24 md:py-28 bg-[#FEFCFB]">
+      <section id="demo-home-categories" className="w-full py-20 sm:py-24 md:py-28 bg-[#FEFCFB]">
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           {/* Section Header */}
@@ -1083,7 +1083,7 @@ const filteredProducts = products.filter((prod) => {
       {/* ══════════════════════════════════════════
           4. PRODUCT COLLECTION
       ══════════════════════════════════════════ */}
-      <section className="w-full py-20 sm:py-24 md:py-28 bg-stone-50/70 border-y border-gray-100">
+      <section id="demo-home-collection" className="w-full py-20 sm:py-24 md:py-28 bg-stone-50/70 border-y border-gray-100">
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           {/* Header + Category Filters */}

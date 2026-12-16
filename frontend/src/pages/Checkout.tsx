@@ -22,6 +22,7 @@ import {
 } from 'react-icons/hi2';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { usePurchaseDemoStore } from '../store/usePurchaseDemoStore';
 import { API_BASE_URL } from '../config/api';
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -41,6 +42,11 @@ export default function Checkout() {
   } = useCartStore();
 
   const { customer, isAuthenticated, token, openAuthModal } = useAuthStore();
+  const {
+    isRunning: isDemoRunning,
+    demoFormValues,
+    demoConfirmOpen,
+  } = usePurchaseDemoStore();
 
   // Form State
   const [name, setName] = useState('');
@@ -72,6 +78,19 @@ export default function Checkout() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submissionAttempted, setSubmissionAttempted] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+
+  // Use simulated walkthrough values only during active Purchase Demo
+  const displayName = isDemoRunning ? demoFormValues.name : name;
+  const displayEmail = isDemoRunning ? demoFormValues.email : email;
+  const displayPhone = isDemoRunning ? demoFormValues.phone : phone;
+  const displayAddressLine1 = isDemoRunning ? demoFormValues.addressLine1 : addressLine1;
+  const displayAddressLine2 = isDemoRunning ? demoFormValues.addressLine2 : addressLine2;
+  const displayCity = isDemoRunning ? demoFormValues.city : city;
+  const displayDistrict = isDemoRunning ? demoFormValues.district : district;
+  const displayPostalCode = isDemoRunning ? demoFormValues.postalCode : postalCode;
+  const displayNotes = isDemoRunning ? demoFormValues.notes : notes;
+  const displayPaymentMethod = isDemoRunning ? demoFormValues.paymentMethod : paymentMethod;
+  const isConfirmVisible = isDemoRunning ? demoConfirmOpen : showConfirm;
 
   // Sync latest shipping settings on mount
   useEffect(() => {
@@ -199,6 +218,7 @@ export default function Checkout() {
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isDemoRunning) return;
     setSubmissionAttempted(true);
     setErrorMessage(null);
     setProofError(null);
@@ -242,6 +262,7 @@ export default function Checkout() {
   };
 
   const handleConfirmOrder = async () => {
+    if (isDemoRunning) return;
     setShowConfirm(false);
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -400,7 +421,7 @@ export default function Checkout() {
             <form id="checkout-form" onSubmit={handleSubmitOrder} className="space-y-7">
               
               {/* Section 1: Contact Information */}
-              <div>
+              <div id="demo-checkout-contact">
                 <div className="flex items-center justify-between pb-2 mb-3 border-b border-stone-200">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-800 flex items-center gap-2">
                     <span className="w-4 h-4 rounded-full bg-stone-200 text-stone-700 text-[10px] flex items-center justify-center font-bold">1</span>
@@ -429,7 +450,7 @@ export default function Checkout() {
                       <input
                         type="text"
                         required
-                        value={name}
+                        value={displayName}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="e.g. Dilini Senanayake"
                         className="w-full pl-9 pr-3 py-2 bg-white border border-stone-300 rounded-md text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 shadow-2xs transition-colors"
@@ -448,7 +469,7 @@ export default function Checkout() {
                       <input
                         type="tel"
                         required
-                        value={phone}
+                        value={displayPhone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="077 123 4567"
                         className="w-full pl-9 pr-3 py-2 bg-white border border-stone-300 rounded-md text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 shadow-2xs transition-colors"
@@ -466,7 +487,7 @@ export default function Checkout() {
                       </div>
                       <input
                         type="email"
-                        value={email}
+                        value={displayEmail}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@example.com"
                         className="w-full pl-9 pr-3 py-2 bg-white border border-stone-300 rounded-md text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 shadow-2xs transition-colors"
@@ -477,7 +498,7 @@ export default function Checkout() {
               </div>
 
               {/* Section 2: Delivery Address */}
-              <div>
+              <div id="demo-checkout-address">
                 <div className="flex items-center justify-between pb-2 mb-3 border-b border-stone-200">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-800 flex items-center gap-2">
                     <span className="w-4 h-4 rounded-full bg-stone-200 text-stone-700 text-[10px] flex items-center justify-center font-bold">2</span>
@@ -500,7 +521,7 @@ export default function Checkout() {
                       <input
                         type="text"
                         required
-                        value={addressLine1}
+                        value={displayAddressLine1}
                         onChange={(e) => setAddressLine1(e.target.value)}
                         placeholder="e.g. 45/2 Green Path, Colombo 03"
                         className="w-full pl-9 pr-3 py-2 bg-white border border-stone-300 rounded-md text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 shadow-2xs transition-colors"
@@ -514,7 +535,7 @@ export default function Checkout() {
                     </label>
                     <input
                       type="text"
-                      value={addressLine2}
+                      value={displayAddressLine2}
                       onChange={(e) => setAddressLine2(e.target.value)}
                       placeholder="e.g. Level 3, Pearl Residences"
                       className="w-full px-3 py-2 bg-white border border-stone-300 rounded-md text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 shadow-2xs transition-colors"
@@ -528,7 +549,7 @@ export default function Checkout() {
                     <input
                       type="text"
                       required
-                      value={city}
+                      value={displayCity}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="e.g. Colombo"
                       className="w-full px-3 py-2 bg-white border border-stone-300 rounded-md text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 shadow-2xs transition-colors"
@@ -541,7 +562,7 @@ export default function Checkout() {
                     </label>
                     <input
                       type="text"
-                      value={district}
+                      value={displayDistrict}
                       onChange={(e) => setDistrict(e.target.value)}
                       placeholder="e.g. Western"
                       className="w-full px-3 py-2 bg-white border border-stone-300 rounded-md text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 shadow-2xs transition-colors"
@@ -554,7 +575,7 @@ export default function Checkout() {
                     </label>
                     <input
                       type="text"
-                      value={postalCode}
+                      value={displayPostalCode}
                       onChange={(e) => setPostalCode(e.target.value)}
                       placeholder="e.g. 00300"
                       className="w-full px-3 py-2 bg-white border border-stone-300 rounded-md text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 shadow-2xs transition-colors"
@@ -567,7 +588,7 @@ export default function Checkout() {
                     </label>
                     <input
                       type="text"
-                      value={notes}
+                      value={displayNotes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="e.g. Call before arrival or leave with reception"
                       className="w-full px-3 py-2 bg-white border border-stone-300 rounded-md text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20 shadow-2xs transition-colors"
@@ -577,7 +598,7 @@ export default function Checkout() {
               </div>
 
               {/* Section 3: Payment Method (Light Theme, Zero Card Wrapper) */}
-              <div>
+              <div id="demo-checkout-payment">
                 <div className="flex items-center justify-between pb-2 mb-3 border-b border-stone-200">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-800 flex items-center gap-2">
                     <span className="w-4 h-4 rounded-full bg-stone-200 text-stone-700 text-[10px] flex items-center justify-center font-bold">3</span>
@@ -592,7 +613,7 @@ export default function Checkout() {
                   {/* Option 1: Cash on Delivery */}
                   <label 
                     className={`flex items-start gap-3 p-3 rounded-md border transition-all cursor-pointer ${
-                      paymentMethod === 'cod' 
+                      displayPaymentMethod === 'cod' 
                         ? 'border-brand-primary bg-amber-50/40 shadow-xs ring-1 ring-brand-primary/20' 
                         : 'border-stone-200 bg-white hover:border-stone-300'
                     }`}
@@ -600,7 +621,7 @@ export default function Checkout() {
                     <input
                       type="radio"
                       name="paymentMethod"
-                      checked={paymentMethod === 'cod'}
+                      checked={displayPaymentMethod === 'cod'}
                       onChange={() => setPaymentMethod('cod')}
                       className="mt-0.5 accent-brand-secondary w-4 h-4 cursor-pointer"
                     />
@@ -623,7 +644,7 @@ export default function Checkout() {
                   {/* Option 2: Bank Transfer */}
                   <div 
                     className={`rounded-md border transition-all ${
-                      paymentMethod === 'bank_transfer' 
+                      displayPaymentMethod === 'bank_transfer' 
                         ? 'border-brand-primary bg-amber-50/40 shadow-xs ring-1 ring-brand-primary/20' 
                         : 'border-stone-200 bg-white hover:border-stone-300'
                     }`}
@@ -632,7 +653,7 @@ export default function Checkout() {
                       <input
                         type="radio"
                         name="paymentMethod"
-                        checked={paymentMethod === 'bank_transfer'}
+                        checked={displayPaymentMethod === 'bank_transfer'}
                         onChange={() => setPaymentMethod('bank_transfer')}
                         className="mt-0.5 accent-brand-secondary w-4 h-4 cursor-pointer"
                       />
@@ -653,7 +674,7 @@ export default function Checkout() {
                     </label>
 
                     {/* Compact Bank Account Credentials (Light, Live from Database) */}
-                    {paymentMethod === 'bank_transfer' && (
+                    {displayPaymentMethod === 'bank_transfer' && (
                       <div className="px-4 pb-4 pt-2 border-t border-amber-100 space-y-3">
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-2.5 bg-white rounded border border-stone-200 text-[11px] shadow-2xs">
                           <div>
@@ -881,6 +902,7 @@ export default function Checkout() {
 
               {/* Submit CTA Button */}
               <button
+                id="demo-checkout-submit"
                 type="submit"
                 form="checkout-form"
                 disabled={isSubmitting}
@@ -910,7 +932,7 @@ export default function Checkout() {
       </div>
 
       {/* Order Confirmation Overlay */} 
-      {showConfirm && (
+      {isConfirmVisible && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-950/80 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Confirm Order">
           <div className="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-md p-6 sm:p-8 animate-fade-in">
             <div className="flex items-center justify-between mb-6">
@@ -937,10 +959,10 @@ export default function Checkout() {
               <div className="flex justify-between items-center text-sm">
                 <span className="text-stone-600">Payment Method</span>
                 <span className="font-medium text-stone-900 capitalize">
-                  {paymentMethod === 'cod' ? 'Cash on Delivery' : 'Bank Transfer'}
+                  {displayPaymentMethod === 'cod' ? 'Cash on Delivery' : 'Bank Transfer'}
                 </span>
               </div>
-              {paymentMethod === 'bank_transfer' && proofFile && (
+              {displayPaymentMethod === 'bank_transfer' && proofFile && (
                 <div className="flex items-center gap-2 text-sm p-2 rounded bg-emerald-50 border border-emerald-200 text-emerald-800">
                   <HiCheck className="w-4 h-4 flex-shrink-0" />
                   <span className="font-medium">Payment receipt attached ({proofFile.name})</span>
@@ -958,6 +980,7 @@ export default function Checkout() {
                 Cancel
               </button>
               <button
+                data-demo-modal-confirm="true"
                 type="button"
                 onClick={handleConfirmOrder}
                 disabled={isSubmitting}

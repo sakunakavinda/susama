@@ -64,7 +64,7 @@ export default function AdminLogin() {
         {/* Brand Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-[#B48346]/20 to-stone-900 border border-[#B48346]/30 mb-4 shadow-xl">
-            <HiOutlineShieldCheck className="w-7 h-7 text-[#F3C082]" />
+            <img src="/images/branding/logo.png" alt="Susama Logo" className="w-7 h-7" />
           </div>
           <h1 className="font-heading text-3xl tracking-[0.25em] font-light text-stone-100 uppercase">
             SUSÁMÁ

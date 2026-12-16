@@ -11,6 +11,7 @@ import {
 } from 'react-icons/hi2';
 import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
+import { usePurchaseDemoStore } from '../store/usePurchaseDemoStore';
 import ProductDetailModal from '../components/ProductDetailModal';
 
 export interface Product {
@@ -70,6 +71,7 @@ export default function Products() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const { addItem } = useCartStore();
   const { toggleWishlist, isInWishlist } = useWishlistStore();
+  const highlightedProductId = usePurchaseDemoStore((s) => s.highlightedProductId);
 
 
   // Sync category & search params from URL and ensure page opens at top
@@ -305,12 +307,19 @@ export default function Products() {
                 : `LKR ${Number(prod.base_price).toLocaleString()}`;
               const basePriceDisplay = prod.sale_price ? `LKR ${Number(prod.base_price).toLocaleString()}` : null;
               const isOutOfStock = (prod.stock_quantity !== undefined && Number(prod.stock_quantity) <= 0) || prod.is_in_stock === false;
+              const isDemoHighlighted = highlightedProductId === String(prod.id);
 
               return (
                 <div
                   key={prod.id}
+                  data-demo-product-id={String(prod.id)}
+                  data-demo-product-card={!isOutOfStock ? 'true' : undefined}
                   onClick={() => setSelectedProduct(prod)}
-                  className="group bg-white rounded-2xl sm:rounded-3xl overflow-hidden shadow-md hover:shadow-2xl border border-gray-100 transition-all duration-300 flex flex-col justify-between cursor-pointer hover:-translate-y-1.5"
+                  className={`group bg-white rounded-2xl sm:rounded-3xl overflow-hidden shadow-md hover:shadow-2xl border transition-all duration-300 flex flex-col justify-between cursor-pointer hover:-translate-y-1.5 ${
+                    isDemoHighlighted
+                      ? 'border-brand-primary ring-3 ring-brand-primary/40 shadow-2xl -translate-y-1.5'
+                      : 'border-gray-100'
+                  }`}
                 >
                   {/* Image & Badges */}
                   <div className="relative h-64 sm:h-72 overflow-hidden bg-gray-50">
@@ -440,6 +449,7 @@ export default function Products() {
                         </span>
                       ) : (
                         <button
+                          data-demo-add-to-bag={String(prod.id)}
                           onClick={(e) => addToCart(prod, e)}
                           className="p-2.5 sm:p-3 rounded-full bg-brand-primary/10 text-brand-primary hover:bg-brand-primary hover:text-white transition-all duration-200 cursor-pointer shadow-sm hover:scale-110 active:scale-95 flex items-center justify-center"
                           title="Add to Cart"
