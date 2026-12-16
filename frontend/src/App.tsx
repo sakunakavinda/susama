@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Outlet, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
-import LaunchExperience from './components/LaunchExperience';
 import About from './pages/About';
 import Products from './pages/Products';
 import Profile from './pages/Profile';
@@ -12,7 +11,6 @@ import OrderSuccess from './pages/OrderSuccess';
 import Wishlist from './pages/Wishlist';
 import AuthModal from './components/AuthModal';
 import CartDrawer from './components/CartDrawer';
-import PurchaseDemoController from './components/PurchaseDemoController';
 import { useAuthStore } from './store/useAuthStore';
 
 // Scroll to top automatically whenever the route path or search params change
@@ -38,31 +36,23 @@ import AdminSettings from './pages/admin/AdminSettings';
 import AdminNewsletter from './pages/admin/AdminNewsletter';
 
 // Customer Storefront Layout Wrapper
-const CustomerLayout = ({ hasCompletedLaunch }: { hasCompletedLaunch: boolean }) => {
-  const { pathname } = useLocation();
-  const isLaunchActive = !hasCompletedLaunch && pathname === '/';
+const CustomerLayout = () => (
+  <div className="min-h-screen flex flex-col font-body bg-brand-light text-gray-900 selection:bg-brand-primary selection:text-white">
+    <Navbar />
+    
+    <main className="flex-1 flex flex-col">
+      <Outlet />
+    </main>
+    
+    <Footer />
 
-  return (
-    <div className="min-h-screen flex flex-col font-body bg-brand-light text-gray-900 selection:bg-brand-primary selection:text-white">
-      <Navbar />
-      
-      <main className="flex-1 flex flex-col">
-        <Outlet />
-      </main>
-      
-      <Footer />
+    {/* Global Auth Modal for Customer Login / Account Creation */}
+    <AuthModal />
 
-      {/* Global Auth Modal for Customer Login / Account Creation */}
-      <AuthModal />
-
-      {/* Global Slide-over Shopping Bag Drawer */}
-      <CartDrawer />
-
-      {/* Automated Launch-Stage Purchase Walkthrough (No Database Writes) */}
-      <PurchaseDemoController isLaunchActive={isLaunchActive} />
-    </div>
-  );
-};
+    {/* Global Slide-over Shopping Bag Drawer */}
+    <CartDrawer />
+  </div>
+);
 
 // Placeholder for other pages to avoid errors
 const PlaceholderPage = ({ title }: { title: string }) => (
@@ -73,7 +63,6 @@ const PlaceholderPage = ({ title }: { title: string }) => (
 
 function App() {
   const { checkAuth } = useAuthStore();
-  const [hasCompletedLaunch, setHasCompletedLaunch] = useState(false);
 
   useEffect(() => {
     checkAuth();
@@ -98,18 +87,8 @@ function App() {
         </Route>
 
         {/* Customer Storefront Routes */}
-        <Route element={<CustomerLayout hasCompletedLaunch={hasCompletedLaunch} />}>
-          <Route
-            path="/"
-            element={
-              <>
-                <Home />
-                {!hasCompletedLaunch && (
-                  <LaunchExperience onComplete={() => setHasCompletedLaunch(true)} />
-                )}
-              </>
-            }
-          />
+        <Route element={<CustomerLayout />}>
+          <Route path="/" element={<Home />} />
           <Route path="/products" element={<Products />} />
           <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/profile" element={<Profile />} />

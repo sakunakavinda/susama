@@ -296,7 +296,6 @@ export default function CartDrawer() {
 
             {/* Checkout Action Button */}
             <button
-              data-demo-checkout-btn="true"
               onClick={handleCheckout}
               className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-brand-primary to-brand-secondary hover:brightness-105 text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
             >
