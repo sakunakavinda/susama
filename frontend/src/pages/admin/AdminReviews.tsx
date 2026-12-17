@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAdminStore } from '../../store/useAdminStore';
+import { API_BASE_URL } from '../../config/api';
 import {
   HiOutlineStar,
   HiOutlineCheckCircle,
@@ -17,7 +18,7 @@ export default function AdminReviews() {
   const fetchReviews = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:5001/api/admin/reviews', {
+      const res = await fetch(`${API_BASE_URL}/api/admin/reviews`, {
         headers: getAuthHeaders()
       });
       const data = await res.json();
@@ -37,7 +38,7 @@ export default function AdminReviews() {
 
   const handleToggleApproval = async (id: string, currentStatus: boolean) => {
     try {
-      const res = await fetch(`http://localhost:5001/api/admin/reviews/${id}/approve`, {
+      const res = await fetch(`${API_BASE_URL}/api/admin/reviews/${id}/approve`, {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify({ is_approved: !currentStatus })
@@ -57,7 +58,7 @@ export default function AdminReviews() {
     if (!window.confirm('Are you sure you want to delete this customer review?')) return;
 
     try {
-      const res = await fetch(`http://localhost:5001/api/admin/reviews/${id}`, {
+      const res = await fetch(`${API_BASE_URL}/api/admin/reviews/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders()
       });

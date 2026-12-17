@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '../store/useAuthStore';
 import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
+import { API_BASE_URL } from '../config/api';
 
 interface Category {
   id: string;
@@ -44,7 +45,7 @@ export default function Navbar() {
   const totalWishlistItems = getTotalWishlistItems();
 
   useEffect(() => {
-    fetch('http://localhost:5001/api/categories')
+    fetch(`${API_BASE_URL}/api/categories`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data) && data.data.length > 0) {
@@ -59,7 +60,7 @@ export default function Navbar() {
     if (isSearchModalOpen) {
       setTimeout(() => searchInputRef.current?.focus(), 50);
       if (allProducts.length === 0) {
-        fetch('http://localhost:5001/api/products')
+        fetch(`${API_BASE_URL}/api/products`)
           .then((res) => res.json())
           .then((data) => {
             if (data.success && Array.isArray(data.data)) {

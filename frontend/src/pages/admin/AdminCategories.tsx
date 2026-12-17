@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAdminStore } from '../../store/useAdminStore';
+import { API_BASE_URL } from '../../config/api';
 import {
   HiOutlinePlus,
   HiOutlinePencilSquare,
@@ -56,7 +57,7 @@ export default function AdminCategories() {
     bodyData.append('image', file);
 
     try {
-      const res = await fetch('http://localhost:5001/api/upload?type=category', {
+      const res = await fetch(`${API_BASE_URL}/api/upload?type=category`, {
         method: 'POST',
         body: bodyData
       });
@@ -74,7 +75,7 @@ export default function AdminCategories() {
   const fetchCategories = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:5001/api/categories');
+      const res = await fetch(`${API_BASE_URL}/api/categories`);
       const data = await res.json();
       if (data.success && data.data) {
         setCategories(data.data);
@@ -131,8 +132,8 @@ export default function AdminCategories() {
 
     try {
       const url = editingCategory
-        ? `http://localhost:5001/api/categories/${editingCategory.id}`
-        : 'http://localhost:5001/api/categories';
+        ? `${API_BASE_URL}/api/categories/${editingCategory.id}`
+        : `${API_BASE_URL}/api/categories`;
       const method = editingCategory ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -173,7 +174,7 @@ export default function AdminCategories() {
     const { id, name } = categoryToDelete;
 
     try {
-      const res = await fetch(`http://localhost:5001/api/categories/${id}`, {
+      const res = await fetch(`${API_BASE_URL}/api/categories/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders()
       });

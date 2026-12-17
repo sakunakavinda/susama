@@ -54,13 +54,6 @@ const CustomerLayout = () => (
   </div>
 );
 
-// Placeholder for other pages to avoid errors
-const PlaceholderPage = ({ title }: { title: string }) => (
-  <div className="flex-1 flex items-center justify-center min-h-[50vh] px-4 text-center">
-    <h1 className="text-2xl sm:text-3xl font-heading text-gray-800">{title}</h1>
-  </div>
-);
-
 function App() {
   const { checkAuth } = useAuthStore();
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAdminStore } from '../../store/useAdminStore';
+import { API_BASE_URL } from '../../config/api';
 import {
   HiOutlinePlus,
   HiOutlinePencilSquare,
@@ -8,8 +9,7 @@ import {
   HiOutlinePhoto,
   HiOutlineXMark,
   HiOutlineCheckCircle,
-  HiOutlineArrowUpTray,
-  HiCheck
+  HiOutlineArrowUpTray
 } from 'react-icons/hi2';
 
 export default function AdminProducts() {
@@ -75,7 +75,7 @@ export default function AdminProducts() {
   // Fetch categories & products
   const fetchCategories = async () => {
     try {
-      const res = await fetch('http://localhost:5001/api/categories');
+      const res = await fetch(`${API_BASE_URL}/api/categories`);
       const data = await res.json();
       if (data.success && data.data) {
         setCategories(data.data);
@@ -92,7 +92,7 @@ export default function AdminProducts() {
       if (search.trim()) params.append('search', search.trim());
       if (categoryFilter !== 'all') params.append('category', categoryFilter);
 
-      const res = await fetch(`http://localhost:5001/api/admin/products?${params.toString()}`, {
+      const res = await fetch(`${API_BASE_URL}/api/admin/products?${params.toString()}`, {
         headers: getAuthHeaders()
       });
       const data = await res.json();
@@ -180,7 +180,7 @@ export default function AdminProducts() {
     bodyData.append('image', file);
 
     try {
-      const res = await fetch('http://localhost:5001/api/upload?type=product', {
+      const res = await fetch(`${API_BASE_URL}/api/upload?type=product`, {
         method: 'POST',
         body: bodyData
       });
@@ -267,8 +267,8 @@ export default function AdminProducts() {
 
     try {
       const url = editingProduct 
-        ? `http://localhost:5001/api/products/${editingProduct.id}`
-        : 'http://localhost:5001/api/products';
+        ? `${API_BASE_URL}/api/products/${editingProduct.id}`
+        : `${API_BASE_URL}/api/products`;
       
       const method = editingProduct ? 'PUT' : 'POST';
 
@@ -307,7 +307,7 @@ export default function AdminProducts() {
     const { id, name } = productToDelete;
 
     try {
-      const res = await fetch(`http://localhost:5001/api/products/${id}`, {
+      const res = await fetch(`${API_BASE_URL}/api/products/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders()
       });

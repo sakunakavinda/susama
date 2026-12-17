@@ -25,6 +25,7 @@ import {
 import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
 import ProductDetailModal from '../components/ProductDetailModal';
+import { API_BASE_URL } from '../config/api';
 
 interface CategoryItem {
   id: string;
@@ -185,7 +186,7 @@ export default function Home() {
 
   useEffect(() => {
     // Fetch dynamic ritual video and description from database
-    fetch('http://localhost:5001/api/settings/ritual-video')
+    fetch(`${API_BASE_URL}/api/settings/ritual-video`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.data?.video_url) {
@@ -201,7 +202,7 @@ export default function Home() {
       .catch((err) => console.log('Using default video setting:', err));
 
     // Fetch categories from database API
-    fetch('http://localhost:5001/api/categories')
+    fetch(`${API_BASE_URL}/api/categories`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data) && data.data.length > 0) {
@@ -212,7 +213,7 @@ export default function Home() {
       .catch((err) => console.log('Categories API error:', err));
 
     // Fetch products from database API
-    fetch('http://localhost:5001/api/products')
+    fetch(`${API_BASE_URL}/api/products`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data) && data.data.length > 0) {
@@ -238,7 +239,7 @@ export default function Home() {
       .catch((err) => console.log('Products API error:', err));
 
     // Fetch overall brand reviews and calculated average rating math
-    fetch('http://localhost:5001/api/reviews/overall')
+    fetch(`${API_BASE_URL}/api/reviews/overall`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
@@ -275,7 +276,7 @@ export default function Home() {
     if (!overallAuthor.trim() || !overallComment.trim()) return;
     setIsSubmittingOverall(true);
     try {
-      const res = await fetch('http://localhost:5001/api/reviews/overall', {
+      const res = await fetch(`${API_BASE_URL}/api/reviews/overall`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -294,7 +295,7 @@ export default function Home() {
         setOverallTitle('');
         setOverallComment('');
         // Recalculate and update overall stats & reviews list
-        const refreshed = await fetch('http://localhost:5001/api/reviews/overall');
+        const refreshed = await fetch(`${API_BASE_URL}/api/reviews/overall`);
         const refData = await refreshed.json();
         if (refData.success) {
           if (refData.stats) setOverallStats(refData.stats);
@@ -411,7 +412,7 @@ const filteredProducts = products.filter((prod) => {
     if (!newsletterEmail.trim()) return;
     setIsSubscribing(true);
     try {
-      const res = await fetch('http://localhost:5001/api/newsletter/subscribe', {
+      const res = await fetch(`${API_BASE_URL}/api/newsletter/subscribe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: newsletterEmail.trim(), source: 'homepage_vip' })

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { API_BASE_URL } from '../config/api';
 import { 
   HiOutlineBuildingLibrary, 
   HiOutlineTruck, 
@@ -78,7 +79,7 @@ export default function AdminSettings() {
   // Verify Admin Token on Mount
   useEffect(() => {
     if (adminToken) {
-      fetch('http://localhost:5001/api/admin/verify', {
+      fetch(`${API_BASE_URL}/api/admin/verify`, {
         headers: { Authorization: `Bearer ${adminToken}` }
       })
         .then((res) => res.json())
@@ -95,7 +96,7 @@ export default function AdminSettings() {
 
       // Fetch admin profile details
       setIsProfileLoading(true);
-      fetch('http://localhost:5001/api/admin/profile', {
+      fetch(`${API_BASE_URL}/api/admin/profile`, {
         headers: { Authorization: `Bearer ${adminToken}` }
       })
         .then((res) => res.json())
@@ -113,7 +114,7 @@ export default function AdminSettings() {
 
   // Load current bank settings from database
   useEffect(() => {
-    fetch('http://localhost:5001/api/settings/bank')
+    fetch(`${API_BASE_URL}/api/settings/bank`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.data) {
@@ -131,7 +132,7 @@ export default function AdminSettings() {
 
   // Load current shipping settings from database
   useEffect(() => {
-    fetch('http://localhost:5001/api/settings/shipping')
+    fetch(`${API_BASE_URL}/api/settings/shipping`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.data) {
@@ -151,7 +152,7 @@ export default function AdminSettings() {
     setLoginError(null);
 
     try {
-      const res = await fetch('http://localhost:5001/api/admin/login', {
+      const res = await fetch(`${API_BASE_URL}/api/admin/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -198,7 +199,7 @@ export default function AdminSettings() {
     setBankErrorMsg(null);
 
     try {
-      const res = await fetch('http://localhost:5001/api/settings/bank', {
+      const res = await fetch(`${API_BASE_URL}/api/settings/bank`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -252,7 +253,7 @@ export default function AdminSettings() {
     setIsChangingPassword(true);
 
     try {
-      const res = await fetch('http://localhost:5001/api/admin/change-password', {
+      const res = await fetch(`${API_BASE_URL}/api/admin/change-password`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -295,7 +296,7 @@ export default function AdminSettings() {
     setShippingErrorMsg(null);
 
     try {
-      const res = await fetch('http://localhost:5001/api/settings/shipping', {
+      const res = await fetch(`${API_BASE_URL}/api/settings/shipping`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

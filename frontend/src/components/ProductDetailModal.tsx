@@ -17,6 +17,7 @@ import {
 } from 'react-icons/hi2';
 import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
+import { API_BASE_URL } from '../config/api';
 
 export interface ModalProduct {
   id: string;
@@ -103,7 +104,7 @@ export default function ProductDetailModal({
 
       // Fetch verified product reviews
       setReviewsLoading(true);
-      fetch(`http://localhost:5001/api/reviews/product/${product.id}`)
+      fetch(`${API_BASE_URL}/api/reviews/product/${product.id}`)
         .then((res) => res.json())
         .then((data) => {
           if (data.success && Array.isArray(data.data)) {
@@ -207,7 +208,7 @@ export default function ProductDetailModal({
 
     setIsSubmittingReview(true);
     try {
-      const res = await fetch('http://localhost:5001/api/reviews/product', {
+      const res = await fetch(`${API_BASE_URL}/api/reviews/product`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

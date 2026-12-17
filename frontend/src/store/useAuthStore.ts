@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { API_BASE_URL } from '../config/api';
 
 export interface Customer {
   id: string;
@@ -38,7 +39,7 @@ interface AuthState {
   clearError: () => void;
 }
 
-const API_BASE = 'http://localhost:5001/api/auth';
+const API_BASE = `${API_BASE_URL}/api/auth`;
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   customer: (() => {

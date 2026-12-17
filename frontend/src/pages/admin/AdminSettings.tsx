@@ -81,7 +81,7 @@ export default function AdminSettings() {
   useEffect(() => {
     fetchAdminProfile();
     // Bank
-    fetch('http://localhost:5001/api/settings/bank')
+    fetch(`${API_BASE_URL}/api/settings/bank`)
       .then(res => res.json())
       .then(data => {
         if (data.success && data.data) {
@@ -95,7 +95,7 @@ export default function AdminSettings() {
       .catch(err => console.error('Error fetching bank settings:', err));
 
     // Shipping
-    fetch('http://localhost:5001/api/settings/shipping')
+    fetch(`${API_BASE_URL}/api/settings/shipping`)
       .then(res => res.json())
       .then(data => {
         if (data.success && data.data) {
@@ -106,7 +106,7 @@ export default function AdminSettings() {
       .catch(err => console.error('Error fetching shipping settings:', err));
 
     // Ritual Video
-    fetch('http://localhost:5001/api/settings/ritual-video')
+    fetch(`${API_BASE_URL}/api/settings/ritual-video`)
       .then(res => res.json())
       .then(data => {
         if (data.success && data.data) {
@@ -125,7 +125,7 @@ export default function AdminSettings() {
     setBankMsg(null);
 
     try {
-      const res = await fetch('http://localhost:5001/api/settings/bank', {
+      const res = await fetch(`${API_BASE_URL}/api/settings/bank`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -156,7 +156,7 @@ export default function AdminSettings() {
     setShippingMsg(null);
 
     try {
-      const res = await fetch('http://localhost:5001/api/settings/shipping', {
+      const res = await fetch(`${API_BASE_URL}/api/settings/shipping`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -184,7 +184,7 @@ export default function AdminSettings() {
     setRitualMsg(null);
 
     try {
-      const res = await fetch('http://localhost:5001/api/settings/ritual-video', {
+      const res = await fetch(`${API_BASE_URL}/api/settings/ritual-video`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

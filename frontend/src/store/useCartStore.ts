@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useAuthStore } from './useAuthStore';
+import { API_BASE_URL } from '../config/api';
 
 export interface CartItem {
   id: string;
@@ -64,7 +65,7 @@ interface CartState {
 }
 
 const STORAGE_KEY = 'susama_cart';
-const API_BASE = 'http://localhost:5001/api/settings/shipping';
+const API_BASE = `${API_BASE_URL}/api/settings/shipping`;
 
 const getInitialCart = (): CartItem[] => {
   try {

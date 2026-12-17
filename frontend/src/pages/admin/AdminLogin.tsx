@@ -4,7 +4,6 @@ import { useAdminStore } from '../../store/useAdminStore';
 import { 
   HiOutlineLockClosed, 
   HiOutlineEnvelope, 
-  HiOutlineShieldCheck, 
   HiOutlineArrowLeft,
   HiOutlineSparkles 
 } from 'react-icons/hi2';

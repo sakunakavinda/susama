@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { API_BASE_URL } from '../config/api';
 
 export interface AdminUser {
   id: string;
@@ -22,7 +23,7 @@ interface AdminState {
   getAuthHeaders: () => Record<string, string>;
 }
 
-const API_BASE = 'http://localhost:5001/api/admin';
+const API_BASE = `${API_BASE_URL}/api/admin`;
 
 export const useAdminStore = create<AdminState>((set, get) => ({
   adminUser: (() => {

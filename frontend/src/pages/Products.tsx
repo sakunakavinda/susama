@@ -12,6 +12,7 @@ import {
 import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
 import ProductDetailModal from '../components/ProductDetailModal';
+import { API_BASE_URL } from '../config/api';
 
 export interface Product {
   id: string;
@@ -88,7 +89,7 @@ export default function Products() {
 
   // Fetch categories and products from backend
   useEffect(() => {
-    fetch('http://localhost:5001/api/categories')
+    fetch(`${API_BASE_URL}/api/categories`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data) && data.data.length > 0) {
@@ -97,7 +98,7 @@ export default function Products() {
       })
       .catch((err) => console.log('Categories API error:', err));
 
-    fetch('http://localhost:5001/api/products')
+    fetch(`${API_BASE_URL}/api/products`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data) && data.data.length > 0) {

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAdminStore } from '../../store/useAdminStore';
+import { API_BASE_URL } from '../../config/api';
 import {
   HiOutlineDocumentDuplicate,
   HiOutlineCheck,
@@ -17,7 +18,7 @@ export default function AdminNewsletter() {
   const fetchSubscribers = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:5001/api/admin/subscribers', {
+      const res = await fetch(`${API_BASE_URL}/api/admin/subscribers`, {
         headers: getAuthHeaders()
       });
       const data = await res.json();
