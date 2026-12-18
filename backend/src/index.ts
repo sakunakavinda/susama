@@ -28,7 +28,7 @@ const categoryUploadDir = path.join(uploadDir, 'categories');
   }
 });
 
-app.use('/uploads', express.static(uploadDir));
+app.use('/uploads', express.static(uploadDir, { maxAge: '30d', immutable: true }));
 
 // Multer Setup for Local File Uploads (organized by type)
 const storage = multer.diskStorage({

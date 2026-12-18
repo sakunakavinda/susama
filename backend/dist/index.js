@@ -27,7 +27,7 @@ const categoryUploadDir = path_1.default.join(uploadDir, 'categories');
         fs_1.default.mkdirSync(dir, { recursive: true });
     }
 });
-app.use('/uploads', express_1.default.static(uploadDir));
+app.use('/uploads', express_1.default.static(uploadDir, { maxAge: '30d', immutable: true }));
 // Multer Setup for Local File Uploads (organized by type)
 const storage = multer_1.default.diskStorage({
     destination: (req, file, cb) => {

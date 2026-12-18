@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { compressImage } from '../../utils/compressImage';
 import { useAdminStore } from '../../store/useAdminStore';
 import { API_BASE_URL } from '../../config/api';
 import {
@@ -53,8 +54,9 @@ export default function AdminCategories() {
     if (!file) return;
 
     setUploadingImage(true);
+    const compressedFile = await compressImage(file);
     const bodyData = new FormData();
-    bodyData.append('image', file);
+    bodyData.append('image', compressedFile);
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/upload?type=category`, {
