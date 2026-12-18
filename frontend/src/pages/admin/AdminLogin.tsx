@@ -145,18 +145,6 @@ export default function AdminLogin() {
               )}
             </button>
           </form>
-
-          {/* Quick Demo Credentials Reminder */}
-          <div className="mt-6 pt-5 border-t border-stone-800/80 text-center">
-            <p className="text-[11px] font-mono text-stone-300 mb-1">
-              DEFAULT SYSTEM CREDENTIALS:
-            </p>
-            <div className="inline-flex items-center gap-3 bg-stone-900/90 border border-stone-800 px-3 py-1.5 rounded-lg text-xs font-mono text-stone-300">
-              <span className="text-[#F3C082]">admin@susama.lk</span>
-              <span className="text-stone-400">•</span>
-              <span className="text-stone-400">admin123</span>
-            </div>
-          </div>
         </div>
 
         {/* Security Note */}
