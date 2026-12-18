@@ -12,6 +12,7 @@ const fs_1 = __importDefault(require("fs"));
 const db_1 = require("./config/db"); // Initializes DB connection
 dotenv_1.default.config();
 const app = (0, express_1.default)();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5001;
 // Middleware
 app.use((0, cors_1.default)());
